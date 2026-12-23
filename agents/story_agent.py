@@ -39,32 +39,46 @@ def _make_script(topic: str, blueprint: dict[str, str], trend_context: list[str]
     names = ["Maya", "Leo", "Nia"]
     locations = ["Maple Street", "Town School", "Community Hall", "Town Square", "Town School"]
     beats = [
-        ("Hook", "A surprising discovery starts the story."),
-        ("Setup", "The characters explain what they know and what they need."),
-        ("Conflict", blueprint["conflict"]),
-        ("Reveal", blueprint["reveal"]),
-        ("Resolution", blueprint["lesson"]),
+        ("Hook", "A surprising discovery starts the story.", [
+            ( "Maya", "Hold on. Why is everyone gathered around that notice?"),
+            ( "Leo", "People are already sharing a story about it, but nobody checked if it's true."),
+        ]),
+        ("Setup", "The characters compare what they know and look for the original information.", [
+            ( "Leo", "The details don't match what I heard this morning."),
+            ( "Nia", "Let's find the original source before we jump to conclusions."),
+        ]),
+        ("Conflict", blueprint["conflict"], [
+            ( "Nia", "I can see why people are worried, but we still don't know the whole story."),
+            ( "Maya", "Then let's ask the people involved and compare the facts."),
+        ]),
+        ("Reveal", blueprint["reveal"], [
+            ( "Maya", "Now it makes sense. We were looking at only part of the picture."),
+            ( "Leo", "So the first version left out the most important detail."),
+        ]),
+        ("Resolution", blueprint["lesson"], [
+            ( "Nia", "We should share the correct information so nobody is left guessing."),
+            ( "Maya", "Agreed. Checking first would have saved everyone a lot of confusion."),
+        ]),
     ]
     scenes = []
-    for index, (beat, event) in enumerate(beats, start=1):
-        speaker = names[(index - 1) % len(names)]
-        other = names[index % len(names)]
+    for index, (beat, event, dialogue) in enumerate(beats, start=1):
         scenes.append({
             "scene_number": index,
             "beat": beat,
             "location": locations[index - 1],
-            "characters_present": names if index in (1, 5) else [speaker, other],
+            "characters_present": names if index in (1, 5) else [line[0] for line in dialogue],
             "duration_seconds": 12 if index == 1 else 14,
             "emotional_direction": ["curiosity", "uncertainty", "tension", "surprise", "relief"][index - 1],
             "visual_action": event,
-            "dialogue": [
-                {"character": speaker, "line": blueprint["hook"] if index == 1 else event},
-                {"character": other, "line": "Let's find out what really happened before we decide." if index in (2, 3) else "That makes much more sense now."},
-            ],
+            "dialogue": [{"character": speaker, "line": line} for speaker, line in dialogue],
             "sound_effect_instruction": "Use a subtle, licensed transition or ambience cue; do not use unlicensed music.",
             "caption_text": event,
         })
-    summary = f"In a fictional town, Maya, Leo and Nia investigate a misunderstanding about {topic}. Their search uncovers the truth and helps the neighbours work together."
+    summary = (
+        f"In a fictional town, Maya, Leo and Nia investigate {blueprint['conflict'].lower()} "
+        f"After comparing what they know, they discover that {blueprint['reveal'].lower()} "
+        f"They learn to {blueprint['lesson'].lower()}"
+    )
     return {
         "title": blueprint["title"],
         "topic": topic,
@@ -73,14 +87,14 @@ def _make_script(topic: str, blueprint: dict[str, str], trend_context: list[str]
         "trend_context": trend_context,
         "characters": [
             {"name": "Maya", "personality": "curious and thoughtful", "role": "asks careful questions"},
-            {"name": "Leo", "personality": "energetic and loyal", "role": "helps investigate"},
+            {"name": "Leo", "personality": "energetic and loyal", "role": "checks details and helps investigate"},
             {"name": "Nia", "personality": "creative and calm", "role": "offers a fresh perspective"},
         ],
         "scenes": scenes,
         "ending": blueprint["lesson"],
         "estimated_duration_seconds": sum(s["duration_seconds"] for s in scenes),
-        "generation_method": "local_rule_based_v1",
-        "review_note": "Review dialogue and originality before production; this baseline engine does not use a language model.",
+        "generation_method": "local_rule_based_v2",
+        "review_note": "Rule-based draft; review story-specific details and originality before production.",
     }
 
 
