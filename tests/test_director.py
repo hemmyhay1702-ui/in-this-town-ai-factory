@@ -15,16 +15,27 @@ def test_director_builds_sequential_scene_frames():
     assert plan["scenes"][0]["end_frame"] == 240
     assert plan["scenes"][1]["start_frame"] == 241
     assert plan["frame_end"] == 432
+    assert plan["estimated_duration_seconds"] == 18
     assert plan["render"]["resolution_y"] > plan["render"]["resolution_x"]
 
 
-def test_test_mode_keeps_render_short_and_lightweight():
-    story = {"characters": [{"name": "Maya"}], "scenes": [{"characters_present": ["Maya"]}]}
+def test_test_mode_preserves_all_story_scene_durations():
+    story = {
+        "characters": [{"name": "Maya"}],
+        "scenes": [
+            {"characters_present": ["Maya"], "duration_seconds": 12},
+            {"characters_present": ["Maya"], "duration_seconds": 14},
+            {"characters_present": ["Maya"], "duration_seconds": 14},
+        ],
+    }
     plan = build_scene_plan(story, test_mode=True, fps=24)
-    assert plan["fps"] == 8
-    assert plan["frame_end"] == 8
-    assert plan["render"]["resolution_x"] == 160
-    assert plan["render"]["resolution_y"] == 284
+    assert plan["fps"] == 2
+    assert plan["frame_end"] == 80
+    assert plan["estimated_duration_seconds"] == 40
+    assert plan["scenes"][0]["end_frame"] == 24
+    assert plan["scenes"][1]["start_frame"] == 25
+    assert plan["render"]["resolution_x"] == 240
+    assert plan["render"]["resolution_y"] == 426
     assert plan["render"]["engine"] == "BLENDER_WORKBENCH"
 
 
