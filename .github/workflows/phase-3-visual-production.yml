@@ -12,7 +12,7 @@ permissions:
 jobs:
   blender-smoke-render:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,22 +33,37 @@ jobs:
         run: mkdir -p data artifacts/phase3
       - name: Create a sample Phase 2 story
         run: python -m agents.phase2_cli --db data/phase3-demo.sqlite3 --topic "a school fair misunderstanding" > data/phase3-story.json
-      - name: Build visual direction plan
+      - name: Build and validate full-duration visual plan
         run: |
           python - <<'PY'
           import json
           from agents.director_agent import create_visual_plan
           with open("data/phase3-story.json", encoding="utf-8") as f:
               story = json.load(f)["story"]["script"]
-          create_visual_plan(story, "data/phase3-scene-plan.json", test_mode=True)
+          plan = create_visual_plan(story, "data/phase3-scene-plan.json", test_mode=True)
+          assert len(plan["scenes"]) == 5, "Expected all five story scenes"
+          assert plan["estimated_duration_seconds"] == story["estimated_duration_seconds"]
+          assert plan["estimated_duration_seconds"] == 68
+          assert plan["frame_end"] == 136
+          print(f"Validated {len(plan['scenes'])} scenes / {plan['estimated_duration_seconds']} seconds")
           PY
-      - name: Render animated sequence in Blender
+      - name: Render complete story sequence in Blender
         run: blender --background --factory-startup --python production/blender_factory.py -- data/phase3-scene-plan.json artifacts/phase3 --test-mode
-      - name: Verify render outputs
+      - name: Verify render outputs and video duration
         run: |
           test -s artifacts/phase3/phase3_story.blend
           test -s artifacts/phase3/phase3_story.mp4
           test -s artifacts/phase3/render_manifest.json
+          python - <<'PY'
+          import json
+          with open("artifacts/phase3/render_manifest.json", encoding="utf-8") as f:
+              manifest = json.load(f)
+          assert manifest["scene_count"] == 5
+          assert manifest["captions_included"] is True
+          assert abs(manifest["duration_seconds"] - 68) <= 1
+          assert manifest["frames"] == 136
+          print(json.dumps(manifest, indent=2))
+          PY
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 artifacts/phase3/phase3_story.mp4
       - name: Upload Phase 3 render
         uses: actions/upload-artifact@v4
