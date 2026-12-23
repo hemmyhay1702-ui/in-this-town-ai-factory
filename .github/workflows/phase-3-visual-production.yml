@@ -25,7 +25,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg
+          sudo apt-get install -y blender ffmpeg libegl1 libgl1 libgbm1
       - name: Run Python tests
         run: python -m pytest -q
       - name: Prepare output directories
