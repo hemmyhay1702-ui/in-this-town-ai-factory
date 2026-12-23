@@ -82,12 +82,12 @@ def make_character(name, palette, index):
 
 
 def build_world():
-    grass = material("Town grass", (0.22, 0.48, 0.25))
-    road = material("Road", (0.12, 0.14, 0.18))
-    white = material("Road markings", (0.9, 0.9, 0.82))
-    wall_a = material("Pastel blue building", (0.36, 0.62, 0.82))
-    wall_b = material("Warm peach building", (0.86, 0.48, 0.32))
-    roof = material("Roof", (0.18, 0.22, 0.32))
+    grass = material("Town grass", (0.12, 0.48, 0.20))
+    road = material("Road", (0.10, 0.12, 0.17))
+    white = material("Road markings", (1.0, 0.92, 0.65), 0.45, emission=0.10)
+    wall_a = material("Bright blue building", (0.08, 0.48, 0.92))
+    wall_b = material("Warm orange building", (1.0, 0.34, 0.10))
+    roof = material("Roof", (0.12, 0.16, 0.28))
     trunk = material("Tree trunk", (0.28, 0.16, 0.09))
     leaves = material("Tree canopy", (0.12, 0.38, 0.18))
     window_glass = material("Window glass", (0.28, 0.72, 0.88), 0.25)
@@ -119,8 +119,12 @@ def add_caption(camera, shot, scene):
     obj = bpy.data.objects.new("Caption_" + str(shot["scene_number"]), curve)
     bpy.context.collection.objects.link(obj)
     obj.parent = camera
-    obj.location = (0, -2.55, -7.7)
+    obj.location = (0, -1.34, -7.7)
     obj.rotation_euler = (0, 0, 0)
+    plate_mat = material("Caption plate " + str(shot["scene_number"]), (0.015, 0.025, 0.045), 0.9)
+    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (5.0, 0.58, 0.05), plate_mat, 0.10)
+    plate.parent = camera
+    plate.location = (0, -1.34, -7.78)
     obj.data.materials.append(material("Caption yellow " + str(shot["scene_number"]), (1.0, 0.88, 0.12), 0.35, emission=0.18))
     start, end = int(shot["start_frame"]), int(shot["end_frame"])
     obj.hide_render = True
