@@ -1,0 +1,17 @@
+app:
+  name: in-this-town-ai-factory
+  environment: development
+  timezone: UTC
+
+database:
+  path: data/in_this_town.sqlite3
+  timeout_seconds: 30
+
+logging:
+  level: INFO
+  file: null
+
+orchestrator:
+  max_retries: 3
+  poll_interval_seconds: 5
+  smoke_job_type: foundation_smoke
