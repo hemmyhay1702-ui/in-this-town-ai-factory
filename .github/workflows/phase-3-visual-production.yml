@@ -25,9 +25,11 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender ffmpeg
       - name: Run Python tests
         run: python -m pytest -q
+      - name: Prepare output directories
+        run: mkdir -p data artifacts/phase3
       - name: Create a sample Phase 2 story
         run: python -m agents.phase2_cli --db data/phase3-demo.sqlite3 --topic "a school fair misunderstanding" > data/phase3-story.json
       - name: Build visual direction plan
