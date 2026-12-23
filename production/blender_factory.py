@@ -1,4 +1,4 @@
-""""Run with Blender: blender -b --python production/blender_factory.py -- plan.json output_dir [--test-mode]"""
+"""Run with Blender: blender -b --python production/blender_factory.py -- plan.json output_dir [--test-mode]"""
 from __future__ import annotations
 
 import json
