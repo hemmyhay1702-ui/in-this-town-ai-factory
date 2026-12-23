@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import textwrap
 
 import bpy
 from mathutils import Vector
@@ -111,20 +112,20 @@ def build_world():
 
 def add_caption(camera, shot, scene):
     curve = bpy.data.curves.new("Caption_" + str(shot["scene_number"]), type="FONT")
-    curve.body = str(shot.get("caption_text", "")).strip()[:140]
+    curve.body = textwrap.fill(str(shot.get("caption_text", "")).strip(), width=34)[:72]
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
-    curve.size = 0.23
+    curve.size = 0.20
     curve.extrude = 0.002
     obj = bpy.data.objects.new("Caption_" + str(shot["scene_number"]), curve)
     bpy.context.collection.objects.link(obj)
     obj.parent = camera
-    obj.location = (0, -1.34, -7.7)
+    obj.location = (0, -1.30, -7.7)
     obj.rotation_euler = (0, 0, 0)
     plate_mat = material("Caption plate " + str(shot["scene_number"]), (0.015, 0.025, 0.045), 0.9)
-    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (5.0, 0.58, 0.05), plate_mat, 0.10)
+    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (5.8, 0.78, 0.05), plate_mat, 0.10)
     plate.parent = camera
-    plate.location = (0, -1.34, -7.78)
+    plate.location = (0, -1.30, -7.78)
     obj.data.materials.append(material("Caption yellow " + str(shot["scene_number"]), (1.0, 0.88, 0.12), 0.35, emission=0.18))
     start, end = int(shot["start_frame"]), int(shot["end_frame"])
     obj.hide_render = True
@@ -197,6 +198,7 @@ def main():
     scene.world.color = (0.42, 0.55, 0.72)
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "Medium High Contrast"
+    scene.render.image_settings.color_mode = "RGBA"
     scene.view_settings.exposure = 0.0
     scene.view_settings.gamma = 1.0
     for shot in plan["scenes"]:
