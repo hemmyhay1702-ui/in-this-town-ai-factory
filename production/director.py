@@ -13,7 +13,11 @@ LOCATION_PRESETS = {
 
 
 def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: int = 24) -> dict[str, Any]:
-    """Translate a Phase 2 story into deterministic, Blender-ready scene instructions."""
+    """Translate a Phase 2 story into deterministic, Blender-ready scene instructions.
+
+    Test mode lowers frame rate and resolution, but deliberately preserves each
+    scene's duration so the smoke-render MP4 verifies the complete story timeline.
+    """
     characters = script.get("characters", [])
     scenes = script.get("scenes", [])
     if not characters or not scenes:
@@ -21,7 +25,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
     character_names = [item["name"] for item in characters]
     if len(set(character_names)) != len(character_names):
         raise ValueError("Character names must be unique")
-    render_fps = min(fps, 8) if test_mode else fps
+    render_fps = min(fps, 2) if test_mode else fps
     plans = []
     cursor = 1
     for index, scene in enumerate(scenes):
@@ -31,7 +35,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             raise ValueError(f"Scene {index + 1} contains unknown characters: {sorted(unknown)}")
         if not present:
             raise ValueError(f"Scene {index + 1} must contain at least one character")
-        seconds = 1 if test_mode else max(2, int(scene.get("duration_seconds", 8)))
+        seconds = max(2, int(scene.get("duration_seconds", 8)))
         end = cursor + seconds * render_fps - 1
         location = str(scene.get("location", "Maple Street"))
         preset = LOCATION_PRESETS.get(location.lower(), LOCATION_PRESETS["maple street"])
@@ -45,6 +49,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             "location": location,
             "start_frame": cursor,
             "end_frame": end,
+            "duration_seconds": seconds,
             "characters": positions,
             "camera": preset["camera"],
             "camera_target": preset["target"],
@@ -52,19 +57,22 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             "visual_action": scene.get("visual_action", ""),
             "dialogue": scene.get("dialogue", []),
             "caption_text": scene.get("caption_text", ""),
+            "emotional_direction": scene.get("emotional_direction", "neutral"),
             "transition": "cut",
         })
         cursor = end + 1
-    resolution_x = 160 if test_mode else 1080
-    resolution_y = 284 if test_mode else 1920
+    resolution_x = 240 if test_mode else 1080
+    resolution_y = 426 if test_mode else 1920
     return {
-        "format_version": 1,
+        "format_version": 2,
         "title": script.get("title", "In This Town Story"),
         "fps": render_fps,
         "characters": characters,
         "scenes": plans,
         "frame_start": 1,
         "frame_end": cursor - 1,
-        "render": {"engine": "BLENDER_WORKBENCH" if test_mode else "BLENDER_EEVEE_NEXT", "resolution_x": resolution_x,
-                   "resolution_y": resolution_y, "resolution_percentage": 100},
+        "estimated_duration_seconds": sum(item["duration_seconds"] for item in plans),
+        "render": {"engine": "BLENDER_WORKBENCH" if test_mode else "BLENDER_EEVEE_NEXT",
+                   "resolution_x": resolution_x, "resolution_y": resolution_y,
+                   "resolution_percentage": 100},
     }
