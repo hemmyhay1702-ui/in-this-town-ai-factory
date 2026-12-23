@@ -130,12 +130,22 @@ def main():
     fill.data.size = 8
     scene = bpy.context.scene
     available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
-    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    requested_engine = plan["render"].get("engine", "BLENDER_EEVEE_NEXT")
+    if requested_engine not in available_engines:
+        requested_engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    scene.render.engine = requested_engine
+    if requested_engine == "BLENDER_WORKBENCH":
+        # Fast, deterministic preview renderer for CI smoke tests.
+        shading = scene.display.shading
+        shading.light = "STUDIO"
+        shading.color_type = "MATERIAL"
+        shading.show_shadows = True
+        shading.show_cavity = True
     scene.render.resolution_x = int(plan["render"]["resolution_x"])
     scene.render.resolution_y = int(plan["render"]["resolution_y"])
     scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
     # Keep CI smoke renders lightweight; final production settings can be higher.
-    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+    if requested_engine.startswith("BLENDER_EEVEE") and hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
         scene.eevee.taa_render_samples = 8
     scene.render.fps = int(plan["fps"])
     scene.frame_start = int(plan["frame_start"])
