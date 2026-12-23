@@ -1,10 +1,23 @@
 # In This Town AI Factory
 
-An offline-capable, cloud-executed production foundation for original Roblox-inspired animated storytelling Shorts. Development follows the supplied master technical blueprint and proceeds in tested phases.
+An offline-capable, cloud-executed foundation for original Roblox-inspired animated storytelling Shorts. Development follows the master technical blueprint in tested phases.
 
-## Phase 1 status
+## Phase 1 — Repository and cloud foundation
 
-Phase 1 provides the repository and cloud foundation: Python configuration, structured logging, SQLite persistence, a basic orchestrator and job tracker, automated tests, and a GitHub Actions smoke workflow. Later production agents are not represented as completed.
+Completed: Python configuration, structured logging, SQLite persistence, basic orchestration and job tracking, automated tests, and a GitHub Actions smoke workflow. GitHub-hosted runners are ephemeral; workflow artifacts are retained for 30 days and are not permanent database hosting.
+
+## Phase 2 — Story intelligence
+
+The current Phase 2 baseline includes:
+
+- **Research storage:** SQLite records for video references, publication details, available metrics, themes, hook patterns and notes. Research is entered explicitly; the system does not invent references or metrics.
+- **Trend analysis:** ranks themes by frequency and the presence of recorded view evidence. It labels its score as a sample-based priority indicator, not a prediction.
+- **Structured story generation:** creates a story package with title, hook, summary, recurring character descriptions, five scene beats, dialogue, emotional direction, sound-effect guidance, estimated duration and captions.
+- **Originality check:** compares a new title/summary with stored stories using token-set similarity.
+- **Continuity check:** validates unique character names, sequential scene numbering, known scene characters, locations and dialogue.
+- **Persistence:** saves generated scripts and scene breakdowns to SQLite.
+
+**Important limitation:** local_rule_based_v1 is a deterministic offline baseline, not a language-model-powered creative agent. It proves the data contracts and pipeline. A locally hosted model can be evaluated and integrated in a later, separately tested improvement. Trend scores are based only on the research records supplied to the database.
 
 ## Requirements
 
@@ -19,44 +32,64 @@ python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m orchestrator.manager --config config/settings.yaml
 python -m pytest -q
+python -m orchestrator.manager --config config/settings.yaml
 ```
 
-The smoke command creates a foundation job and advances it through the available lifecycle to `APPROVED`. The job is persisted in SQLite.
+Run the Phase 2 story-intelligence pipeline:
 
-## Configuration
+```bash
+python -m agents.phase2_cli --db data/in_this_town.sqlite3 --topic "a school fair misunderstanding"
+```
 
-- `config/settings.yaml`: application, database, logging, and orchestrator settings.
-- `config/production.yaml`: future video defaults; no renderer is activated in Phase 1.
-- `config/models.yaml`: future local model registry.
-- `config/publishing.yaml`: publishing is disabled by default.
-- `.env.example`: documented environment-variable overrides (copy to `.env` for local use; do not commit secrets).
+The command analyses the research already stored in the selected database, generates a story, runs continuity checks, and saves the story and scene breakdown. With no research records, trend output is empty rather than fabricated.
 
-Relative database paths are resolved from the repository root. Supported overrides are `ITT_ENV`, `ITT_DATABASE_PATH`, and `ITT_LOG_LEVEL`.
+## Adding research records
+
+Use the Python API:
+
+```python
+from agents.research_agent import add_research_record
+
+add_research_record(
+    "data/in_this_town.sqlite3",
+    source_name="manual observation",
+    source_url="https://www.youtube.com/watch?v=YOUR_REFERENCE_ID",
+    title="Example reference title",
+    views=12500,  # only enter a metric verified from the source
+    themes=["school mystery", "friendship"],
+    hook_pattern="unexpected reveal",
+    evidence_notes="Record where and when the metric was observed.",
+)
+```
+
+Only enter real, checked references and metrics. The research agent stores observations; it does not currently crawl YouTube automatically.
 
 ## Architecture
 
-- `orchestrator/`: orchestration entry point and persistent job state transitions.
-- `database/`: SQLite schema, connection setup, and job data model.
-- `config/`: YAML configuration.
-- `tests/`: automated tests using temporary SQLite databases.
-- `.github/workflows/`: GitHub-hosted test and smoke workflow.
+- orchestrator/: orchestration entry point and persistent job state transitions.
+- database/: SQLite connection setup and job data model.
+- agents/research_agent.py: research-record storage.
+- agents/trend_agent.py: evidence-aware theme and hook analysis.
+- agents/story_agent.py: structured local story generation and persistence.
+- agents/story_checks.py: originality similarity and continuity validation.
+- agents/phase2_cli.py: command-line Phase 2 run.
+- config/: application and production settings.
+- tests/: automated tests using temporary SQLite databases.
+- .github/workflows/: Phase 1 foundation and Phase 2 story-intelligence workflows.
 
-Jobs have unique UUIDs, JSON payload/result fields, timestamps, retry counts, and explicit states. Invalid state transitions are rejected. SQLite uses WAL mode, foreign keys, and a busy timeout.
+## GitHub Actions
 
-## GitHub Actions persistence acceptance check
+The Phase 1 workflow tests the foundation and uploads its SQLite database as an artifact. The Phase 2 workflow runs all tests, generates a sample story on GitHub-hosted infrastructure, and uploads phase2-demo.sqlite3 as the phase-2-story-intelligence-demo artifact (30-day retention).
 
-The `phase-1-foundation.yml` workflow runs on GitHub-hosted infrastructure, installs dependencies, runs tests, executes the orchestrator, and uploads its SQLite database as a workflow artifact. This demonstrates execution independent of the owner's PC and allows the generated result to be retrieved from the workflow run's **Artifacts** section.
+## Security, copyright and cost
 
-GitHub-hosted runners are ephemeral. The artifact is retained for 30 days by the workflow; this is not a claim of permanent database hosting. A persistent cloud worker and durable object storage remain later infrastructure decisions.
-
-## Security and cost
-
-- No credentials or paid services are required for Phase 1.
-- YouTube publishing is disabled by default.
+- No credentials or paid services are required for Phases 1–2.
+- YouTube publishing remains disabled by default.
+- Research references are used to identify patterns, not to reproduce another creator's complete scripts or videos.
+- Use only original or appropriately licensed assets and audio.
 - Never commit OAuth tokens, API keys, passwords, or private model files.
-- GitHub Actions is used for lightweight CI and smoke jobs, not unlimited GPU rendering.
+- GitHub Actions is for lightweight tests and demonstrations, not unlimited GPU rendering.
 - No paid service is activated by this repository.
 
 ## Development rules
