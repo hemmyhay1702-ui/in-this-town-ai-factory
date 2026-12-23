@@ -104,6 +104,25 @@ def make_character(name, palette, index):
         shoe_mat = material(name + "_shoe", (0.055, 0.065, 0.09))
         shoe = cube(name + "_shoe", (x, -0.10, 0.32), (0.40, 0.58, 0.22), shoe_mat, 0.08)
         shoe.parent = root
+    # Layered outfit details and hands make silhouettes read more clearly.
+    trim_mat = material(name + "_outfit_trim", (0.96, 0.82, 0.42), roughness=0.5)
+    collar = cube(name + "_collar", (0, -0.255, 2.12), (0.48, 0.045, 0.12), trim_mat, 0.025)
+    collar.parent = root
+    front_panel = cube(name + "_shirt_panel", (0, -0.252, 1.78), (0.12, 0.045, 0.54), trim_mat, 0.02)
+    front_panel.parent = root
+    for x in (-0.62, 0.62):
+        cuff = cube(name + "_cuff", (x, -0.005, 1.42), (0.30, 0.40, 0.16), trim_mat, 0.035)
+        cuff.parent = root
+        palm = cube(name + "_palm", (x, -0.015, 1.22), (0.27, 0.30, 0.27), skin, 0.08)
+        palm.parent = root
+    eye_white = material(name + "_eye_white", (0.98, 0.96, 0.88), roughness=0.35)
+    for x in (-0.17, 0.17):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.072, location=(x, -0.374, 2.70))
+        highlight = bpy.context.object
+        highlight.name = name + "_eye_white"
+        highlight.scale = (0.82, 0.55, 1.0)
+        highlight.data.materials.append(eye_white)
+        highlight.parent = root
     root.location.x = (index - 1) * 2.2
     return {"root": root, "parts": parts}
 
@@ -151,6 +170,30 @@ def build_world():
         cube("Park bench back", (x, -3.78, 1.15), (2.0, 0.14, 0.9), trunk, 0.06)
         for leg_x in (-0.72, 0.72):
             cube("Bench leg", (x + leg_x, -3.5, 0.32), (0.12, 0.14, 0.55), metal, 0.03)
+
+    # Layered town-square dressing: facade trim, crosswalk, planters and landmarks.
+    cream = material("Facade trim", (0.96, 0.82, 0.58))
+    brick = material("Terracotta brick", (0.63, 0.20, 0.13))
+    teal = material("Teal shopfront", (0.04, 0.42, 0.43))
+    for x in (-9, 0, 9):
+        cube("Facade lower trim", (x, 2.88, 0.35), (5.1, 0.12, 0.22), cream, 0.03)
+        for wx in (-1.5, 1.5):
+            cube("Window frame vertical", (x + wx, 2.82, 2.55), (0.10, 0.14, 1.2), cream, 0.02)
+            cube("Window frame horizontal", (x + wx, 2.82, 2.55), (0.9, 0.14, 0.10), cream, 0.02)
+            cube("Window mullion", (x + wx, 2.78, 2.55), (0.06, 0.08, 1.1), cream, 0.01)
+    for x in (-2.7, -1.8, -0.9, 0.0, 0.9, 1.8, 2.7):
+        cube("Crosswalk stripe", (x, -1.0, 0.035), (0.48, 2.8, 0.035), cream, 0.02)
+    for x in (-17, 17):
+        cube("Square planter", (x, -3.1, 0.32), (2.1, 1.1, 0.6), cream, 0.12)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.62, location=(x, -3.1, 1.02))
+        bpy.context.object.name = "Flowering planter shrub"
+        bpy.context.object.data.materials.append(leaves)
+    cube("School entrance canopy", (-9, 2.55, 4.75), (3.4, 0.55, 0.22), cream, 0.06)
+    cube("School sign board", (-9, 2.45, 5.25), (3.2, 0.14, 0.62), teal, 0.06)
+    cube("Community hall sign", (9, 2.45, 5.20), (3.2, 0.14, 0.62), brick, 0.06)
+    for x in (-18, -3, 3, 18):
+        cube("Decorative bollard", (x, -4.45, 0.42), (0.22, 0.22, 0.82), metal, 0.06)
+        cube("Bollard cap", (x, -4.45, 0.86), (0.26, 0.26, 0.10), sign, 0.04)
     return grass
 
 
@@ -299,6 +342,14 @@ def main():
             camera.location = (center_x, -11.0, 4.8)
             camera.data.lens = 55
             target = (center_x, 0.0, 1.9)
+        elif shot_type == "over_shoulder":
+            camera.location = (center_x - 1.65, -8.1, 4.15)
+            camera.data.lens = 68
+            target = (center_x + 0.25, 0.0, 2.05)
+        elif shot_type == "reaction_close_up":
+            camera.location = (center_x + 0.85, -7.7, 3.75)
+            camera.data.lens = 76
+            target = (center_x, 0.0, 2.48)
         else:
             camera.location = (center_x, -8.8, 4.1)
             camera.data.lens = 62
