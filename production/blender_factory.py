@@ -80,8 +80,9 @@ def make_character(name, palette, index):
         eye.name = name + "_eye"
         eye.data.materials.append(eye_mat)
         eye.parent = root
-    mouth = cube(name + "_smile", (0, -0.373, 2.48), (0.20, 0.035, 0.045), eye_mat)
+    mouth = cube(name + "_smile", (0, -0.373, 2.48), (0.20, 0.035, 0.045), eye_mat, 0.018)
     mouth.parent = root
+    parts["mouth"] = mouth
     # Add recognisable toy-avatar details instead of a plain stack of boxes.
     neck = cube(name + "_neck", (0, 0, 2.20), (0.28, 0.30, 0.24), skin, 0.04)
     neck.parent = root
@@ -93,9 +94,10 @@ def make_character(name, palette, index):
     nose.data.materials.append(nose_mat)
     nose.parent = root
     brow_mat = material(name + "_brows", (0.07, 0.035, 0.02))
-    for x in (-0.17, 0.17):
-        brow = cube(name + "_eyebrow", (x, -0.365, 2.82), (0.17, 0.045, 0.045), brow_mat, 0.02)
+    for side, x in (("left", -0.17), ("right", 0.17)):
+        brow = cube(name + "_" + side + "_eyebrow", (x, -0.365, 2.82), (0.17, 0.045, 0.045), brow_mat, 0.02)
         brow.parent = root
+        parts[side + "_brow"] = brow
     # Layered hair cap and side locks give each avatar a clearer silhouette.
     for x in (-0.34, 0.34):
         lock = cube(name + "_hair_lock", (x, -0.015, 2.79), (0.18, 0.72, 0.52), hair, 0.07)
@@ -292,12 +294,22 @@ def main():
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.filepath = os.path.join(output_dir, "frame_")
-    scene.world.color = (0.42, 0.55, 0.72)
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "Medium High Contrast"
+    # A bright, softly graduated sky and filmic colour response replace the
+    # flat charcoal world background seen in early preview renders.
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    if background:
+        background.inputs["Color"].default_value = (0.20, 0.42, 0.68, 1.0)
+        background.inputs["Strength"].default_value = 0.65
+    scene.render.film_transparent = False
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.color_mode = "RGBA"
-    scene.view_settings.exposure = 0.0
+    scene.view_settings.exposure = 0.35
     scene.view_settings.gamma = 1.0
+    if requested_engine.startswith("BLENDER_EEVEE"):
+        if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+            scene.eevee.taa_render_samples = max(32, scene.eevee.taa_render_samples)
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
         present = {item["character"]: item for item in shot["characters"]}
@@ -309,15 +321,45 @@ def main():
                 root.location.x += 0.22
                 root.keyframe_insert(data_path="location", frame=end)
                 emotion = str(shot.get("emotional_direction", "neutral")).lower()
-                swing = 0.28 if emotion in {"curiosity", "surprise", "relief"} else 0.12
+                action_text = str(shot.get("visual_action", "")).lower()
                 left = character["parts"]["left_arm"]
                 right = character["parts"]["right_arm"]
-                left.rotation_euler.y = -swing
-                right.rotation_euler.y = swing
+                mouth = character["parts"].get("mouth")
+                left_brow = character["parts"].get("left_brow")
+                right_brow = character["parts"].get("right_brow")
+                # Pose the face and hands to the emotional beat, with a
+                # readable anticipation -> gesture -> settle rhythm.
+                expressions = {
+                    "surprise": (0.10, 0.10, 0.11),
+                    "curiosity": (-0.08, 0.08, 0.08),
+                    "worry": (0.12, -0.12, 0.035),
+                    "relief": (-0.04, -0.04, 0.12),
+                    "confidence": (-0.10, -0.10, 0.025),
+                }
+                brow_l, brow_r, mouth_width = expressions.get(emotion, (0.0, 0.0, 0.045))
+                if left_brow:
+                    left_brow.rotation_euler.y = brow_l
+                    left_brow.keyframe_insert(data_path="rotation_euler", frame=start)
+                if right_brow:
+                    right_brow.rotation_euler.y = brow_r
+                    right_brow.keyframe_insert(data_path="rotation_euler", frame=start)
+                if mouth:
+                    mouth.scale.x = max(0.45, mouth_width / 0.045)
+                    mouth.keyframe_insert(data_path="scale", frame=start)
+                gesture = 0.48 if any(word in action_text for word in ("point", "show", "raise", "wave", "explain")) else 0.30
+                if emotion in {"surprise", "curiosity"}:
+                    gesture = 0.62
+                left.rotation_euler.y = -0.08
+                right.rotation_euler.y = 0.08
                 left.keyframe_insert(data_path="rotation_euler", frame=start)
                 right.keyframe_insert(data_path="rotation_euler", frame=start)
-                left.rotation_euler.y = swing
-                right.rotation_euler.y = -swing
+                middle = start + max(1, (end - start) // 2)
+                left.rotation_euler.y = -gesture
+                right.rotation_euler.y = gesture
+                left.keyframe_insert(data_path="rotation_euler", frame=middle)
+                right.keyframe_insert(data_path="rotation_euler", frame=middle)
+                left.rotation_euler.y = -0.06
+                right.rotation_euler.y = 0.06
                 left.keyframe_insert(data_path="rotation_euler", frame=end)
                 right.keyframe_insert(data_path="rotation_euler", frame=end)
                 # Gentle alternating leg motion gives the characters a readable
