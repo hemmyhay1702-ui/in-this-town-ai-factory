@@ -236,7 +236,39 @@ def build_world():
     for x in (-18, -3, 3, 18):
         cube("Decorative bollard", (x, -4.45, 0.42), (0.22, 0.22, 0.82), metal, 0.06)
         cube("Bollard cap", (x, -4.45, 0.86), (0.26, 0.26, 0.10), sign, 0.04)
-    return grass
+
+    # Scene-specific foreground props are switched with the story location,
+    # so a school scene, street scene and hall scene no longer share one set.
+    location_sets = {"town school": [], "community hall": [], "maple street": [], "town square": []}
+    school_set = location_sets["town school"]
+    for x in (-2.5, 2.5):
+        school_set.append(cube("School entrance planter", (x, 3.75, 0.38), (0.85, 0.72, 0.68), teal, 0.10))
+    school_set.append(cube("School notice display", (2.65, 3.62, 1.75), (1.05, 0.18, 1.45), roof, 0.06))
+    school_set.append(cube("School notice paper", (2.65, 3.51, 1.78), (0.82, 0.035, 1.18), cream, 0.02))
+
+    hall_set = location_sets["community hall"]
+    hall_set.append(cube("Hall welcome banner", (0, 4.50, 4.35), (4.5, 0.16, 0.72), brick, 0.05))
+    hall_set.append(cube("Hall reception table", (0, 3.95, 1.05), (3.2, 0.95, 0.18), trunk, 0.06))
+    for x in (-1.15, 1.15):
+        hall_set.append(cube("Hall table leg", (x, 3.95, 0.52), (0.14, 0.16, 0.9), metal, 0.03))
+    for x in (-3.1, 3.1):
+        hall_set.append(cube("Hall column", (x, 4.5, 2.25), (0.28, 0.32, 4.1), cream, 0.05))
+        hall_set.append(cube("Hall potted plant", (x, 3.75, 0.45), (0.85, 0.85, 0.9), leaves, 0.12))
+
+    street_set = location_sets["maple street"]
+    for x in (-4.0, -3.2, 3.2, 4.0):
+        street_set.append(cube("Maple Street fence picket", (x, 4.15, 0.8), (0.12, 0.18, 1.55), cream, 0.025))
+    for z in (0.42, 1.12):
+        street_set.append(cube("Maple Street fence rail", (0, 4.15, z), (8.2, 0.18, 0.12), trunk, 0.025))
+    street_set.append(cube("Maple Street mailbox", (4.6, 3.85, 1.1), (0.48, 0.48, 0.62), teal, 0.06))
+    street_set.append(cube("Maple Street porch parcel", (-4.6, 3.75, 0.38), (0.62, 0.62, 0.58), brick, 0.06))
+
+    square_set = location_sets["town square"]
+    square_set.append(cube("Town square fountain base", (0, 4.1, 0.30), (2.5, 1.4, 0.55), cream, 0.12))
+    square_set.append(cube("Town square fountain basin", (0, 4.1, 0.72), (2.0, 1.1, 0.28), teal, 0.12))
+    for x in (-3.6, 3.6):
+        square_set.append(cube("Square flower planter", (x, 4.0, 0.42), (1.2, 0.85, 0.72), brick, 0.10))
+    return {"grass": grass, "location_sets": location_sets}
 
 
 def add_caption(camera, shot, scene):
@@ -290,7 +322,7 @@ def main():
         (material("Leo skin", (0.86, 0.62, 0.43)), material("Leo orange", (0.92, 0.35, 0.12)), material("Leo jeans", (0.12, 0.25, 0.52)), material("Leo brown hair", (0.18, 0.08, 0.03))),
         (material("Nia skin", (0.48, 0.27, 0.16)), material("Nia purple", (0.48, 0.22, 0.72)), material("Nia trousers", (0.16, 0.22, 0.28)), material("Nia black hair", (0.025, 0.02, 0.02))),
     ]
-    build_world()
+    world_data = build_world()
     characters = {
         info["name"]: make_character(info["name"], palette[index % len(palette)], index)
         for index, info in enumerate(plan["characters"])
@@ -352,6 +384,18 @@ def main():
             scene.eevee.taa_render_samples = max(32, scene.eevee.taa_render_samples)
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
+        active_location = str(shot.get("location", "Maple Street")).lower()
+        for location_name, set_objects in world_data["location_sets"].items():
+            visible = location_name == active_location
+            for prop in set_objects:
+                prop.hide_render = True
+                prop.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))
+                prop.hide_render = not visible
+                prop.keyframe_insert(data_path="hide_render", frame=start)
+                prop.keyframe_insert(data_path="hide_render", frame=end)
+                prop.hide_render = True
+                if end < scene.frame_end:
+                    prop.keyframe_insert(data_path="hide_render", frame=end + 1)
         present = {item["character"]: item for item in shot["characters"]}
         for name, character in characters.items():
             root = character["root"]
