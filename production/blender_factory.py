@@ -263,6 +263,18 @@ def main():
                 right.rotation_euler.y = -swing
                 left.keyframe_insert(data_path="rotation_euler", frame=end)
                 right.keyframe_insert(data_path="rotation_euler", frame=end)
+                # Gentle alternating leg motion gives the characters a readable
+                # walk/weight-shift cycle during each story beat.
+                left_leg = character["parts"]["left_leg"]
+                right_leg = character["parts"]["right_leg"]
+                left_leg.rotation_euler.x = -0.18
+                right_leg.rotation_euler.x = 0.18
+                left_leg.keyframe_insert(data_path="rotation_euler", frame=start)
+                right_leg.keyframe_insert(data_path="rotation_euler", frame=start)
+                left_leg.rotation_euler.x = 0.18
+                right_leg.rotation_euler.x = -0.18
+                left_leg.keyframe_insert(data_path="rotation_euler", frame=end)
+                right_leg.keyframe_insert(data_path="rotation_euler", frame=end)
             else:
                 root.location = (0, 30, -5)
                 root.keyframe_insert(data_path="location", frame=start)
