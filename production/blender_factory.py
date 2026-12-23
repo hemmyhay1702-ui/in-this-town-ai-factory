@@ -128,7 +128,7 @@ def main():
     fill.data.energy = 900
     fill.data.size = 8
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}\n    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
     scene.render.resolution_x = int(plan["render"]["resolution_x"])
     scene.render.resolution_y = int(plan["render"]["resolution_y"])
     scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
