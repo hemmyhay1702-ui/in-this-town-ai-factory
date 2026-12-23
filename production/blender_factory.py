@@ -340,9 +340,12 @@ def main():
                 # A subtle body bounce gives the gait weight without making
                 # the avatar float far above the ground.
                 base_z = root.location.z
+                base_x = root.location.x - 0.22
                 for frame, offset in ((start, 0.0), (start + span // 4, 0.035),
                                       (start + span // 2, 0.0), (start + (3 * span) // 4, 0.035),
                                       (end, 0.0)):
+                    progress = (frame - start) / span
+                    root.location.x = base_x + 0.22 * progress
                     root.location.z = base_z + offset
                     root.keyframe_insert(data_path="location", frame=frame)
             else:
