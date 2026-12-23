@@ -1,4 +1,4 @@
-"""Run with Blender: blender -b --python production/blender_factory.py -- plan.json output_dir [--test-mode]"""
+""""Run with Blender: blender -b --python production/blender_factory.py -- plan.json output_dir [--test-mode]"""
 from __future__ import annotations
 
 import json
@@ -128,7 +128,8 @@ def main():
     fill.data.energy = 900
     fill.data.size = 8
     scene = bpy.context.scene
-    available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}\n    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
     scene.render.resolution_x = int(plan["render"]["resolution_x"])
     scene.render.resolution_y = int(plan["render"]["resolution_y"])
     scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
@@ -142,17 +143,15 @@ def main():
     scene.world.color = (0.12, 0.12, 0.12)
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
-        centre = [0.0, 0.0, 0.0]
         positions = shot["characters"]
         if positions:
-            centre[0] = sum(p["position"][0] for p in positions) / len(positions)
-        for item in positions:
-            root = characters[item["character"]]
-            target = Vector(item["position"])
-            root.location = target
-            root.keyframe_insert(data_path="location", frame=start)
-            root.location.x += 0.25
-            root.keyframe_insert(data_path="location", frame=end)
+            for item in positions:
+                root = characters[item["character"]]
+                target = Vector(item["position"])
+                root.location = target
+                root.keyframe_insert(data_path="location", frame=start)
+                root.location.x += 0.25
+                root.keyframe_insert(data_path="location", frame=end)
         camera.location = shot["camera"]
         camera.keyframe_insert(data_path="location", frame=start)
         camera.location.x += 0.35
@@ -161,7 +160,6 @@ def main():
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
         scene.frame_set(start)
-    scene.render.filepath = os.path.join(output_dir, "phase3_story.mp4")
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(output_dir, "phase3_story.blend"))
     bpy.ops.render.render(animation=True)
     with open(os.path.join(output_dir, "render_manifest.json"), "w", encoding="utf-8") as handle:
