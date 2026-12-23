@@ -199,10 +199,16 @@ def build_world():
 
 def add_caption(camera, shot, scene):
     curve = bpy.data.curves.new("Caption_" + str(shot["scene_number"]), type="FONT")
-    curve.body = textwrap.fill(str(shot.get("caption_text", "")).strip(), width=34)[:72]
+    caption = " ".join(str(shot.get("caption_text", "")).split())
+    wrapped = textwrap.wrap(caption, width=25, break_long_words=False, break_on_hyphens=False)
+    # Keep every caption inside the safe title area; never silently chop the
+    # final word off a line with a fixed character slice.
+    if len(wrapped) > 3:
+        wrapped = wrapped[:2] + [" ".join(wrapped[2:])]
+    curve.body = "\\n".join(wrapped)
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
-    curve.size = 0.20
+    curve.size = 0.17
     curve.extrude = 0.002
     obj = bpy.data.objects.new("Caption_" + str(shot["scene_number"]), curve)
     bpy.context.collection.objects.link(obj)
@@ -210,7 +216,7 @@ def add_caption(camera, shot, scene):
     obj.location = (0, -1.30, -7.7)
     obj.rotation_euler = (0, 0, 0)
     plate_mat = material("Caption plate " + str(shot["scene_number"]), (0.015, 0.025, 0.045), 0.9)
-    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (5.8, 0.78, 0.05), plate_mat, 0.10)
+    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (6.5, 1.02, 0.05), plate_mat, 0.10)
     plate.parent = camera
     plate.location = (0, -1.30, -7.78)
     obj.data.materials.append(material("Caption yellow " + str(shot["scene_number"]), (1.0, 0.88, 0.12), 0.35, emission=0.18))
