@@ -38,7 +38,7 @@ def test_test_mode_preserves_all_story_scene_durations():
     assert plan["render"]["resolution_y"] == 568
     assert plan["render"]["engine"] == "BLENDER_EEVEE_NEXT"
     assert plan["scenes"][0]["shot_type"] == "wide_intro"
-    assert plan["scenes"][1]["shot_type"] == "medium_two_shot"
+    assert plan["scenes"][1]["shot_type"] == "medium_close_up"
 
 
 def test_director_rejects_unknown_character():
