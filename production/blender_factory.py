@@ -260,6 +260,9 @@ def main():
             "video": "phase3_story.mp4", "blend": "phase3_story.blend",
             "scene_count": len(plan["scenes"]), "captions_included": True,
             "render_engine": requested_engine, "resolution": [scene.render.resolution_x, scene.render.resolution_y],
+            "quality_profile": "smoke_test" if scene.render.fps <= 2 else "production",
+            "visual_style": "vibrant_cinematic_block_world",
+            "audio_included": False,
         }, handle, indent=2)
 
 
