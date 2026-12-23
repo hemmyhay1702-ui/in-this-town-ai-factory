@@ -1,0 +1,41 @@
+name: Phase 1 Foundation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run automated tests
+        run: python -m pytest -q
+
+      - name: Run orchestrator smoke job
+        run: python -m orchestrator.manager --config config/settings.yaml
+
+      - name: Upload persistent smoke-test result
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-1-foundation-database
+          path: data/in_this_town.sqlite3
+          if-no-files-found: error
+          retention-days: 30
