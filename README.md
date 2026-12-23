@@ -82,9 +82,44 @@ Only enter real, checked references and metrics. The research agent stores obser
 
 The Phase 1 workflow tests the foundation and uploads its SQLite database as an artifact. The Phase 2 workflow runs all tests, generates a sample story on GitHub-hosted infrastructure, and uploads phase2-demo.sqlite3 as the phase-2-story-intelligence-demo artifact (30-day retention).
 
+
+
+## Phase 3 — Visual production
+
+Phase 3 adds a first automated Blender scene-production path:
+
+- **Director agent:** converts a Phase 2 story into a machine-readable scene plan with frame ranges, locations, character positions, camera presets, dialogue and captions.
+- **Reusable characters:** creates consistent block-proportioned characters from reusable primitive-based rigs and persistent colour palettes.
+- **Reusable town set:** builds a reusable street, buildings, road markings and trees.
+- **Animation and camera:** keyframes character positioning and camera movement for each story scene.
+- **Headless rendering:** runs Blender in background mode and saves a .blend project, MP4 render and JSON manifest.
+
+Run the director locally:
+
+```bash
+python - <<'PY'
+import json
+from agents.director_agent import create_visual_plan
+
+with open("story.json", encoding="utf-8") as handle:
+    story = json.load(handle)["story"]["script"]
+create_visual_plan(story, "data/scene-plan.json")
+PY
+```
+
+Render with Blender installed:
+
+```bash
+blender --background --factory-startup --python production/blender_factory.py -- data/scene-plan.json artifacts/phase3
+```
+
+The Phase 3 GitHub Actions workflow installs Blender, runs the full Python test suite, creates a sample story, builds a shortened test scene plan, renders an animated sequence, verifies the Blender project and MP4, and uploads the output as `phase-3-visual-production-demo`.
+
+**Important limitations:** the current assets are procedurally generated block-style prototypes, not finished production-grade character models. Character facial animation, lip-sync, detailed gestures, a full town asset library and polished art direction remain future improvements. The GitHub Actions smoke render is intentionally low-resolution and short to keep CI practical; it is not a final YouTube-quality render. The local Blender command uses the complete scene durations and the plan's configured vertical output dimensions.
+
 ## Security, copyright and cost
 
-- No credentials or paid services are required for Phases 1–2.
+- No credentials or paid services are required for Phases 1–3.
 - YouTube publishing remains disabled by default.
 - Research references are used to identify patterns, not to reproduce another creator's complete scripts or videos.
 - Use only original or appropriately licensed assets and audio.
