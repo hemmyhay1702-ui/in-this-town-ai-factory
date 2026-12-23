@@ -172,14 +172,18 @@ def add_caption(camera, shot, scene):
     plate.location = (0, -1.30, -7.78)
     obj.data.materials.append(material("Caption yellow " + str(shot["scene_number"]), (1.0, 0.88, 0.12), 0.35, emission=0.18))
     start, end = int(shot["start_frame"]), int(shot["end_frame"])
-    obj.hide_render = True
-    obj.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))
-    obj.hide_render = False
-    obj.keyframe_insert(data_path="hide_render", frame=start)
-    obj.keyframe_insert(data_path="hide_render", frame=end)
-    if end < scene.frame_end:
-        obj.hide_render = True
-        obj.keyframe_insert(data_path="hide_render", frame=end + 1)
+    # Both the text and its backing plate must be hidden outside this shot.
+    # Otherwise every caption plate accumulates and remains visible for the
+    # entire video, even when its text is hidden.
+    for caption_part in (obj, plate):
+        caption_part.hide_render = True
+        caption_part.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))
+        caption_part.hide_render = False
+        caption_part.keyframe_insert(data_path="hide_render", frame=start)
+        caption_part.keyframe_insert(data_path="hide_render", frame=end)
+        if end < scene.frame_end:
+            caption_part.hide_render = True
+            caption_part.keyframe_insert(data_path="hide_render", frame=end + 1)
 
 
 def main():
@@ -310,9 +314,16 @@ def main():
         # Smooth motion between authored poses rather than abrupt linear slides.
         for animated in (camera, *[characters[name]["root"] for name in present if name in characters]):
             if animated.animation_data and animated.animation_data.action:
-                for fcurve in animated.animation_data.action.fcurves:
-                    for keyframe in fcurve.keyframe_points:
-                        keyframe.interpolation = "BEZIER"
+                # Blender 5.x stores keyframes in layered Action channel
+                # bags; the legacy Action.fcurves collection is no longer
+                # exposed. Blender's default keyframe interpolation is Bezier,
+                # so only override it when the legacy collection exists.
+                action = animated.animation_data.action
+                legacy_curves = getattr(action, "fcurves", None)
+                if legacy_curves is not None:
+                    for fcurve in legacy_curves:
+                        for keyframe in fcurve.keyframe_points:
+                            keyframe.interpolation = "BEZIER"
         add_caption(camera, shot, scene)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(output_dir, "phase3_story.blend"))
     bpy.ops.render.render(animation=True)
