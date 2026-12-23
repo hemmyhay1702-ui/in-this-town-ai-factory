@@ -342,8 +342,18 @@ def main():
     key.data.size = 10
     bpy.ops.object.light_add(type="AREA", location=(-8, 5, 8))
     fill = bpy.context.object
+    fill.name = "Cool soft fill"
     fill.data.energy = 900
     fill.data.size = 8
+    bpy.ops.object.light_add(type="AREA", location=(7, 4, 7))
+    rim = bpy.context.object
+    rim.name = "Warm character rim light"
+    rim.data.energy = 1250
+    rim.data.color = (1.0, 0.72, 0.48)
+    rim.data.size = 6
+    for light_obj in (key, fill, rim):
+        if hasattr(light_obj.data, "use_shadow"):
+            light_obj.data.use_shadow = True
     available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     requested_engine = plan["render"].get("engine", "BLENDER_EEVEE_NEXT")
     if requested_engine not in available_engines:
@@ -389,7 +399,8 @@ def main():
             visible = location_name == active_location
             for prop in set_objects:
                 prop.hide_render = True
-                prop.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))
+                if start > scene.frame_start:
+                    prop.keyframe_insert(data_path="hide_render", frame=start - 1)
                 prop.hide_render = not visible
                 prop.keyframe_insert(data_path="hide_render", frame=start)
                 prop.keyframe_insert(data_path="hide_render", frame=end)
