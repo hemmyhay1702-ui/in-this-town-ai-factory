@@ -17,10 +17,18 @@ def args_after_separator():
     return args
 
 
-def material(name, colour, roughness=0.8):
+def material(name, colour, roughness=0.72, metallic=0.0, emission=0.0):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*colour, 1.0)
-    mat.roughness = roughness
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
+        bsdf.inputs["Roughness"].default_value = roughness
+        bsdf.inputs["Metallic"].default_value = metallic
+        if emission:
+            bsdf.inputs["Emission Color"].default_value = (*colour, 1.0)
+            bsdf.inputs["Emission Strength"].default_value = emission
     return mat
 
 
@@ -106,14 +114,14 @@ def add_caption(camera, shot, scene):
     curve.body = str(shot.get("caption_text", "")).strip()[:140]
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
-    curve.size = 0.34
+    curve.size = 0.23
     curve.extrude = 0.002
     obj = bpy.data.objects.new("Caption_" + str(shot["scene_number"]), curve)
     bpy.context.collection.objects.link(obj)
     obj.parent = camera
-    obj.location = (0, -2.45, -8)
+    obj.location = (0, -2.55, -7.7)
     obj.rotation_euler = (0, 0, 0)
-    obj.data.materials.append(material("Caption white " + str(shot["scene_number"]), (1.0, 1.0, 0.96)))
+    obj.data.materials.append(material("Caption yellow " + str(shot["scene_number"]), (1.0, 0.88, 0.12), 0.35, emission=0.18))
     start, end = int(shot["start_frame"]), int(shot["end_frame"])
     obj.hide_render = True
     obj.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))
@@ -146,7 +154,8 @@ def main():
     bpy.ops.object.camera_add(location=(8, -14, 8))
     camera = bpy.context.object
     camera.name = "Story camera"
-    camera.data.lens = 48
+    camera.data.lens = 52
+    camera.data.dof.use_dof = False
     scene = bpy.context.scene
     scene.camera = camera
     bpy.ops.object.light_add(type="AREA", location=(0, -8, 12))
@@ -181,7 +190,11 @@ def main():
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.filepath = os.path.join(output_dir, "frame_")
-    scene.world.color = (0.12, 0.12, 0.12)
+    scene.world.color = (0.42, 0.55, 0.72)
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "Medium High Contrast"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
         present = {item["character"]: item for item in shot["characters"]}
@@ -211,7 +224,8 @@ def main():
         point_at(camera, shot["camera_target"])
         camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
-        camera.location.x += 0.25
+        camera.location.x += 0.32
+        camera.location.z += 0.10
         point_at(camera, shot["camera_target"])
         camera.keyframe_insert(data_path="location", frame=end)
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
