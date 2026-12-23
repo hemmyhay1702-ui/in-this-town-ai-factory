@@ -5,10 +5,10 @@ from typing import Any
 
 DEFAULT_POSITIONS = [(-2.2, 0.0, 0.0), (0.0, 0.0, 0.0), (2.2, 0.0, 0.0)]
 LOCATION_PRESETS = {
-    "maple street": {"camera": (8.5, -13.5, 8.0), "target": (0.0, 0.0, 2.0), "lighting": "day"},
-    "town school": {"camera": (8.0, -14.0, 8.5), "target": (0.0, 0.0, 2.0), "lighting": "day"},
-    "community hall": {"camera": (-8.0, -13.0, 7.5), "target": (0.0, 0.0, 2.0), "lighting": "warm"},
-    "town square": {"camera": (9.0, -15.0, 8.0), "target": (0.0, 0.0, 2.0), "lighting": "day"},
+    "maple street": {"camera": (0.0, -10.5, 5.2), "target": (0.0, 0.0, 1.8), "lighting": "day"},
+    "town school": {"camera": (2.0, -10.0, 5.0), "target": (0.0, 0.0, 1.8), "lighting": "day"},
+    "community hall": {"camera": (-2.2, -9.8, 4.8), "target": (0.0, 0.0, 1.8), "lighting": "warm"},
+    "town square": {"camera": (0.0, -11.0, 5.4), "target": (0.0, 0.0, 1.8), "lighting": "day"},
 }
 
 
@@ -61,8 +61,8 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             "transition": "cut",
         })
         cursor = end + 1
-    resolution_x = 240 if test_mode else 1080
-    resolution_y = 426 if test_mode else 1920
+    resolution_x = 320 if test_mode else 1080
+    resolution_y = 568 if test_mode else 1920
     return {
         "format_version": 2,
         "title": script.get("title", "In This Town Story"),
@@ -72,7 +72,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
         "frame_start": 1,
         "frame_end": cursor - 1,
         "estimated_duration_seconds": sum(item["duration_seconds"] for item in plans),
-        "render": {"engine": "BLENDER_WORKBENCH" if test_mode else "BLENDER_EEVEE_NEXT",
+        "render": {"engine": "BLENDER_EEVEE_NEXT",
                    "resolution_x": resolution_x, "resolution_y": resolution_y,
                    "resolution_percentage": 100},
     }
