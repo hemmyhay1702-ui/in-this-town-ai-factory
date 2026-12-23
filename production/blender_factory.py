@@ -205,7 +205,7 @@ def add_caption(camera, shot, scene):
     # final word off a line with a fixed character slice.
     if len(wrapped) > 3:
         wrapped = wrapped[:2] + [" ".join(wrapped[2:])]
-    curve.body = "\\n".join(wrapped)
+    curve.body = "\n".join(wrapped)
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
     curve.size = 0.17
