@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import subprocess
 import sys
 
 import bpy
@@ -136,10 +137,11 @@ def main():
     scene.render.fps = int(plan["fps"])
     scene.frame_start = int(plan["frame_start"])
     scene.frame_end = int(plan["frame_end"])
-    scene.render.image_settings.file_format = "FFMPEG"
-    scene.render.ffmpeg.format = "MPEG4"
-    scene.render.ffmpeg.codec = "H264"
-    scene.render.filepath = os.path.join(output_dir, "phase3_story.mp4")
+    # Blender 5 no longer exposes FFMPEG as an image file format.
+    # Render a numbered PNG sequence, then encode it with the system ffmpeg.
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.filepath = os.path.join(output_dir, "frame_")
     scene.world.color = (0.12, 0.12, 0.12)
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
@@ -162,6 +164,13 @@ def main():
         scene.frame_set(start)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(output_dir, "phase3_story.blend"))
     bpy.ops.render.render(animation=True)
+    video_path = os.path.join(output_dir, "phase3_story.mp4")
+    subprocess.run([
+        "ffmpeg", "-y", "-framerate", str(scene.render.fps),
+        "-i", os.path.join(output_dir, "frame_%04d.png"),
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        video_path,
+    ], check=True)
     with open(os.path.join(output_dir, "render_manifest.json"), "w", encoding="utf-8") as handle:
         json.dump({"title": plan["title"], "frames": scene.frame_end, "fps": scene.render.fps,
                    "video": "phase3_story.mp4", "blend": "phase3_story.blend",
