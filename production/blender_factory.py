@@ -134,6 +134,9 @@ def main():
     scene.render.resolution_x = int(plan["render"]["resolution_x"])
     scene.render.resolution_y = int(plan["render"]["resolution_y"])
     scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
+    # Keep CI smoke renders lightweight; final production settings can be higher.
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 8
     scene.render.fps = int(plan["fps"])
     scene.frame_start = int(plan["frame_start"])
     scene.frame_end = int(plan["frame_end"])
