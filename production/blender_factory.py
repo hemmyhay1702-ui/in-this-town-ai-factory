@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import subprocess
 import sys
@@ -35,7 +34,7 @@ def cube(name, location, scale, mat, bevel=0.0):
     if bevel:
         mod = obj.modifiers.new("Soft toy-like edges", "BEVEL")
         mod.width = bevel
-        mod.segments = 2
+        mod.segments = 3
     return obj
 
 
@@ -47,7 +46,8 @@ def make_character(name, palette, index):
     skin, shirt, trousers, hair = palette
     root = bpy.data.objects.new(name + "_root", None)
     bpy.context.collection.objects.link(root)
-    parts = [
+    parts = {}
+    specs = [
         ("torso", (0, 0, 1.75), (0.9, 0.48, 1.0), shirt),
         ("head", (0, 0, 2.65), (0.78, 0.72, 0.78), skin),
         ("hair", (0, 0.02, 3.04), (0.82, 0.76, 0.22), hair),
@@ -56,18 +56,21 @@ def make_character(name, palette, index):
         ("left_arm", (-0.62, 0, 1.82), (0.28, 0.38, 0.92), skin),
         ("right_arm", (0.62, 0, 1.82), (0.28, 0.38, 0.92), skin),
     ]
-    for label, local, scale, mat in parts:
-        obj = cube(name + "_" + label, local, scale, mat, 0.04)
+    for label, local, scale, mat in specs:
+        obj = cube(name + "_" + label, local, scale, mat, 0.07)
         obj.parent = root
+        parts[label] = obj
     eye_mat = material(name + "_eyes", (0.025, 0.025, 0.035))
     for x in (-0.17, 0.17):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.055, location=(x, -0.365, 2.7))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.055, location=(x, -0.365, 2.7))
         eye = bpy.context.object
         eye.name = name + "_eye"
         eye.data.materials.append(eye_mat)
         eye.parent = root
+    mouth = cube(name + "_smile", (0, -0.373, 2.48), (0.20, 0.035, 0.045), eye_mat)
+    mouth.parent = root
     root.location.x = (index - 1) * 2.2
-    return root
+    return {"root": root, "parts": parts}
 
 
 def build_world():
@@ -79,22 +82,47 @@ def build_world():
     roof = material("Roof", (0.18, 0.22, 0.32))
     trunk = material("Tree trunk", (0.28, 0.16, 0.09))
     leaves = material("Tree canopy", (0.12, 0.38, 0.18))
+    window_glass = material("Window glass", (0.28, 0.72, 0.88), 0.25)
     cube("Town ground", (0, 0, -0.35), (50, 50, 0.5), grass)
     cube("Main street", (0, -1, -0.06), (48, 5, 0.12), road)
     for x in range(-20, 22, 5):
         cube("Road dash", (x, -1, 0.02), (2.4, 0.12, 0.025), white)
     for x, y, wall in [(-9, 5, wall_a), (0, 7, wall_b), (9, 5, wall_a)]:
-        cube("Town building", (x, y, 2.2), (5.0, 4.0, 4.4), wall, 0.08)
-        cube("Building roof", (x, y, 4.55), (5.4, 4.4, 0.35), roof, 0.04)
-        cube("Front door", (x, y - 2.03, 1.0), (0.85, 0.08, 2.0), roof)
+        cube("Town building", (x, y, 2.2), (5.0, 4.0, 4.4), wall, 0.12)
+        cube("Building roof", (x, y, 4.55), (5.4, 4.4, 0.35), roof, 0.08)
+        cube("Front door", (x, y - 2.03, 1.0), (0.85, 0.08, 2.0), roof, 0.04)
         for wx in (-1.45, 1.45):
-            cube("Window", (x + wx, y - 2.05, 2.65), (0.85, 0.08, 0.9), white)
+            cube("Window", (x + wx, y - 2.05, 2.65), (0.85, 0.08, 0.9), window_glass, 0.04)
     for x in (-15, -12, 12, 15):
-        cube("Tree trunk", (x, 2, 1.0), (0.35, 0.35, 2.0), trunk)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.25, location=(x, 2, 2.65))
+        cube("Tree trunk", (x, 2, 1.0), (0.35, 0.35, 2.0), trunk, 0.05)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.25, location=(x, 2, 2.65))
         bpy.context.object.name = "Town tree canopy"
         bpy.context.object.data.materials.append(leaves)
     return grass
+
+
+def add_caption(camera, shot, scene):
+    curve = bpy.data.curves.new("Caption_" + str(shot["scene_number"]), type="FONT")
+    curve.body = str(shot.get("caption_text", "")).strip()[:140]
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    curve.size = 0.34
+    curve.extrude = 0.002
+    obj = bpy.data.objects.new("Caption_" + str(shot["scene_number"]), curve)
+    bpy.context.collection.objects.link(obj)
+    obj.parent = camera
+    obj.location = (0, -2.45, -8)
+    obj.rotation_euler = (0, 0, 0)
+    obj.data.materials.append(material("Caption white " + str(shot["scene_number"]), (1.0, 1.0, 0.96)))
+    start, end = int(shot["start_frame"]), int(shot["end_frame"])
+    obj.hide_render = True
+    obj.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))
+    obj.hide_render = False
+    obj.keyframe_insert(data_path="hide_render", frame=start)
+    obj.keyframe_insert(data_path="hide_render", frame=end)
+    if end < scene.frame_end:
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=end + 1)
 
 
 def main():
@@ -111,13 +139,16 @@ def main():
         (material("Nia skin", (0.48, 0.27, 0.16)), material("Nia purple", (0.48, 0.22, 0.72)), material("Nia trousers", (0.16, 0.22, 0.28)), material("Nia black hair", (0.025, 0.02, 0.02))),
     ]
     build_world()
-    characters = {}
-    for index, info in enumerate(plan["characters"]):
-        characters[info["name"]] = make_character(info["name"], palette[index % len(palette)], index)
+    characters = {
+        info["name"]: make_character(info["name"], palette[index % len(palette)], index)
+        for index, info in enumerate(plan["characters"])
+    }
     bpy.ops.object.camera_add(location=(8, -14, 8))
     camera = bpy.context.object
     camera.name = "Story camera"
-    bpy.context.scene.camera = camera
+    camera.data.lens = 48
+    scene = bpy.context.scene
+    scene.camera = camera
     bpy.ops.object.light_add(type="AREA", location=(0, -8, 12))
     key = bpy.context.object
     key.name = "Large soft key light"
@@ -128,14 +159,12 @@ def main():
     fill = bpy.context.object
     fill.data.energy = 900
     fill.data.size = 8
-    scene = bpy.context.scene
     available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     requested_engine = plan["render"].get("engine", "BLENDER_EEVEE_NEXT")
     if requested_engine not in available_engines:
         requested_engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
     scene.render.engine = requested_engine
     if requested_engine == "BLENDER_WORKBENCH":
-        # Fast, deterministic preview renderer for CI smoke tests.
         shading = scene.display.shading
         shading.light = "STUDIO"
         shading.color_type = "MATERIAL"
@@ -144,37 +173,49 @@ def main():
     scene.render.resolution_x = int(plan["render"]["resolution_x"])
     scene.render.resolution_y = int(plan["render"]["resolution_y"])
     scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
-    # Keep CI smoke renders lightweight; final production settings can be higher.
     if requested_engine.startswith("BLENDER_EEVEE") and hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
         scene.eevee.taa_render_samples = 8
     scene.render.fps = int(plan["fps"])
     scene.frame_start = int(plan["frame_start"])
     scene.frame_end = int(plan["frame_end"])
-    # Blender 5 no longer exposes FFMPEG as an image file format.
-    # Render a numbered PNG sequence, then encode it with the system ffmpeg.
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.render.filepath = os.path.join(output_dir, "frame_")
     scene.world.color = (0.12, 0.12, 0.12)
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
-        positions = shot["characters"]
-        if positions:
-            for item in positions:
-                root = characters[item["character"]]
-                target = Vector(item["position"])
-                root.location = target
+        present = {item["character"]: item for item in shot["characters"]}
+        for name, character in characters.items():
+            root = character["root"]
+            if name in present:
+                root.location = Vector(present[name]["position"])
                 root.keyframe_insert(data_path="location", frame=start)
-                root.location.x += 0.25
+                root.location.x += 0.22
                 root.keyframe_insert(data_path="location", frame=end)
+                emotion = str(shot.get("emotional_direction", "neutral")).lower()
+                swing = 0.28 if emotion in {"curiosity", "surprise", "relief"} else 0.12
+                left = character["parts"]["left_arm"]
+                right = character["parts"]["right_arm"]
+                left.rotation_euler.y = -swing
+                right.rotation_euler.y = swing
+                left.keyframe_insert(data_path="rotation_euler", frame=start)
+                right.keyframe_insert(data_path="rotation_euler", frame=start)
+                left.rotation_euler.y = swing
+                right.rotation_euler.y = -swing
+                left.keyframe_insert(data_path="rotation_euler", frame=end)
+                right.keyframe_insert(data_path="rotation_euler", frame=end)
+            else:
+                root.location = (0, 30, -5)
+                root.keyframe_insert(data_path="location", frame=start)
         camera.location = shot["camera"]
-        camera.keyframe_insert(data_path="location", frame=start)
-        camera.location.x += 0.35
-        camera.keyframe_insert(data_path="location", frame=end)
         point_at(camera, shot["camera_target"])
+        camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
+        camera.location.x += 0.25
+        point_at(camera, shot["camera_target"])
+        camera.keyframe_insert(data_path="location", frame=end)
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
-        scene.frame_set(start)
+        add_caption(camera, shot, scene)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(output_dir, "phase3_story.blend"))
     bpy.ops.render.render(animation=True)
     video_path = os.path.join(output_dir, "phase3_story.mp4")
@@ -184,10 +225,22 @@ def main():
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         video_path,
     ], check=True)
+    probe = subprocess.run([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", video_path,
+    ], check=True, capture_output=True, text=True)
+    actual_duration = float(probe.stdout.strip())
+    expected_duration = (scene.frame_end - scene.frame_start + 1) / scene.render.fps
+    if abs(actual_duration - expected_duration) > 1.0:
+        raise RuntimeError(f"Encoded video duration {actual_duration:.2f}s does not match planned {expected_duration:.2f}s")
     with open(os.path.join(output_dir, "render_manifest.json"), "w", encoding="utf-8") as handle:
-        json.dump({"title": plan["title"], "frames": scene.frame_end, "fps": scene.render.fps,
-                   "video": "phase3_story.mp4", "blend": "phase3_story.blend",
-                   "scene_count": len(plan["scenes"])}, handle, indent=2)
+        json.dump({
+            "title": plan["title"], "frames": scene.frame_end, "fps": scene.render.fps,
+            "duration_seconds": round(actual_duration, 2), "expected_duration_seconds": round(expected_duration, 2),
+            "video": "phase3_story.mp4", "blend": "phase3_story.blend",
+            "scene_count": len(plan["scenes"]), "captions_included": True,
+            "render_engine": requested_engine, "resolution": [scene.render.resolution_x, scene.render.resolution_y],
+        }, handle, indent=2)
 
 
 if __name__ == "__main__":
