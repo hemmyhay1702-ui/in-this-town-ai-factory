@@ -21,10 +21,11 @@ def test_director_builds_sequential_scene_frames():
 def test_test_mode_keeps_render_short_and_lightweight():
     story = {"characters": [{"name": "Maya"}], "scenes": [{"characters_present": ["Maya"]}]}
     plan = build_scene_plan(story, test_mode=True, fps=24)
-    assert plan["fps"] == 12
-    assert plan["frame_end"] == 24
-    assert plan["render"]["resolution_x"] == 240
-    assert plan["render"]["resolution_y"] == 426
+    assert plan["fps"] == 8
+    assert plan["frame_end"] == 8
+    assert plan["render"]["resolution_x"] == 160
+    assert plan["render"]["resolution_y"] == 284
+    assert plan["render"]["engine"] == "BLENDER_WORKBENCH"
 
 
 def test_director_rejects_unknown_character():
