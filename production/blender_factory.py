@@ -318,14 +318,33 @@ def main():
                 # walk/weight-shift cycle during each story beat.
                 left_leg = character["parts"]["left_leg"]
                 right_leg = character["parts"]["right_leg"]
-                left_leg.rotation_euler.x = -0.18
-                right_leg.rotation_euler.x = 0.18
-                left_leg.keyframe_insert(data_path="rotation_euler", frame=start)
-                right_leg.keyframe_insert(data_path="rotation_euler", frame=start)
-                left_leg.rotation_euler.x = 0.18
-                right_leg.rotation_euler.x = -0.18
-                left_leg.keyframe_insert(data_path="rotation_euler", frame=end)
-                right_leg.keyframe_insert(data_path="rotation_euler", frame=end)
+                # Repeat a four-beat gait across the shot instead of a
+                # single start/end leg swap. Arms counter-swing with the feet.
+                span = max(4, end - start)
+                gait = [
+                    (start, -0.22, 0.22),
+                    (start + span // 4, 0.0, 0.0),
+                    (start + span // 2, 0.22, -0.22),
+                    (start + (3 * span) // 4, 0.0, 0.0),
+                    (end, -0.22, 0.22),
+                ]
+                for frame, left_angle, right_angle in gait:
+                    left_leg.rotation_euler.x = left_angle
+                    right_leg.rotation_euler.x = right_angle
+                    left_leg.keyframe_insert(data_path="rotation_euler", frame=frame)
+                    right_leg.keyframe_insert(data_path="rotation_euler", frame=frame)
+                    left.rotation_euler.y = -left_angle * 0.9
+                    right.rotation_euler.y = -right_angle * 0.9
+                    left.keyframe_insert(data_path="rotation_euler", frame=frame)
+                    right.keyframe_insert(data_path="rotation_euler", frame=frame)
+                # A subtle body bounce gives the gait weight without making
+                # the avatar float far above the ground.
+                base_z = root.location.z
+                for frame, offset in ((start, 0.0), (start + span // 4, 0.035),
+                                      (start + span // 2, 0.0), (start + (3 * span) // 4, 0.035),
+                                      (end, 0.0)):
+                    root.location.z = base_z + offset
+                    root.keyframe_insert(data_path="location", frame=frame)
             else:
                 root.location = (0, 30, -5)
                 root.keyframe_insert(data_path="location", frame=start)
