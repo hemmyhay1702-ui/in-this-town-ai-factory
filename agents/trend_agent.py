@@ -36,11 +36,18 @@ def analyse_trends(database_path: str) -> dict[str, Any]:
             "priority_score": round(count * (1 + min(len(values), 10) / 10), 2),
             "score_basis": "frequency plus availability of recorded view evidence; not a prediction of future views",
         })
+    has_research = len(rows) > 0
     report = {
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "status": "ready" if has_research else "no_research_data",
         "research_record_count": len(rows),
         "themes": ranked,
         "hook_patterns": [{"pattern": p, "record_count": n} for p, n in hooks.most_common()],
+        "recommendation": (
+            "Trend rankings reflect only the manually entered records."
+            if has_research else
+            "Add verified research records before using trend rankings; no trends have been inferred or fabricated."
+        ),
         "limitations": "Scores describe this stored sample only. Missing metrics are not estimated.",
     }
     with connect(database_path) as db:
