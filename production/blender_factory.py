@@ -78,6 +78,28 @@ def make_character(name, palette, index):
         eye.parent = root
     mouth = cube(name + "_smile", (0, -0.373, 2.48), (0.20, 0.035, 0.045), eye_mat)
     mouth.parent = root
+    # Add recognisable toy-avatar details instead of a plain stack of boxes.
+    neck = cube(name + "_neck", (0, 0, 2.20), (0.28, 0.30, 0.24), skin, 0.04)
+    neck.parent = root
+    nose_mat = material(name + "_nose", tuple(min(1.0, channel * 1.06) for channel in skin.diffuse_color[:3]))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.07, location=(0, -0.405, 2.57))
+    nose = bpy.context.object
+    nose.name = name + "_nose"
+    nose.scale = (0.8, 0.65, 0.8)
+    nose.data.materials.append(nose_mat)
+    nose.parent = root
+    brow_mat = material(name + "_brows", (0.07, 0.035, 0.02))
+    for x in (-0.17, 0.17):
+        brow = cube(name + "_eyebrow", (x, -0.365, 2.82), (0.17, 0.045, 0.045), brow_mat, 0.02)
+        brow.parent = root
+    # Layered hair cap and side locks give each avatar a clearer silhouette.
+    for x in (-0.34, 0.34):
+        lock = cube(name + "_hair_lock", (x, -0.015, 2.79), (0.18, 0.72, 0.52), hair, 0.07)
+        lock.parent = root
+    for x in (-0.23, 0.23):
+        shoe_mat = material(name + "_shoe", (0.055, 0.065, 0.09))
+        shoe = cube(name + "_shoe", (x, -0.10, 0.32), (0.40, 0.58, 0.22), shoe_mat, 0.08)
+        shoe.parent = root
     root.location.x = (index - 1) * 2.2
     return {"root": root, "parts": parts}
 
@@ -107,6 +129,24 @@ def build_world():
         bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.25, location=(x, 2, 2.65))
         bpy.context.object.name = "Town tree canopy"
         bpy.context.object.data.materials.append(leaves)
+    # Street furniture, sidewalks and readable shopfront details add depth.
+    pavement = material("Warm concrete pavement", (0.52, 0.55, 0.58))
+    metal = material("Street furniture metal", (0.10, 0.14, 0.20), metallic=0.35)
+    sign = material("Shop sign", (1.0, 0.78, 0.16), emission=0.12)
+    cube("Near sidewalk", (0, -4.0, -0.02), (48, 1.1, 0.18), pavement, 0.04)
+    cube("Far sidewalk", (0, 2.0, -0.02), (48, 0.8, 0.18), pavement, 0.04)
+    for x in (-7.0, 7.0):
+        cube("Street lamp post", (x, -3.6, 2.0), (0.12, 0.12, 4.0), metal, 0.03)
+        cube("Street lamp arm", (x + 0.32, -3.6, 3.85), (0.75, 0.12, 0.12), metal, 0.03)
+        lamp = material("Lamp glow", (1.0, 0.83, 0.42), emission=1.2)
+        cube("Street lamp", (x + 0.62, -3.6, 3.8), (0.35, 0.28, 0.18), lamp, 0.05)
+    cube("Town notice board", (-3.6, -3.45, 1.75), (1.6, 0.16, 1.45), roof, 0.05)
+    cube("Notice board poster", (-3.6, -3.55, 1.78), (1.35, 0.035, 1.12), sign, 0.02)
+    for x in (-11, 11):
+        cube("Park bench seat", (x, -3.5, 0.65), (2.0, 0.55, 0.16), trunk, 0.06)
+        cube("Park bench back", (x, -3.78, 1.15), (2.0, 0.14, 0.9), trunk, 0.06)
+        for leg_x in (-0.72, 0.72):
+            cube("Bench leg", (x + leg_x, -3.5, 0.32), (0.12, 0.14, 0.55), metal, 0.03)
     return grass
 
 
@@ -226,15 +266,37 @@ def main():
             else:
                 root.location = (0, 30, -5)
                 root.keyframe_insert(data_path="location", frame=start)
-        camera.location = shot["camera"]
-        point_at(camera, shot["camera_target"])
+        # Compose each beat deliberately: establishing wide, shared medium,
+        # then closer reaction framing. These are real camera changes, not labels.
+        active_roots = [characters[name]["root"] for name in present if name in characters]
+        center_x = sum(root.location.x for root in active_roots) / max(1, len(active_roots))
+        shot_type = shot.get("shot_type", "medium_close_up")
+        if shot_type == "wide_intro":
+            camera.location = (center_x, -16.0, 7.0)
+            camera.data.lens = 42
+            target = (center_x, 0.0, 1.9)
+        elif shot_type == "medium_two_shot":
+            camera.location = (center_x, -11.0, 4.8)
+            camera.data.lens = 55
+            target = (center_x, 0.0, 1.9)
+        else:
+            camera.location = (center_x, -8.8, 4.1)
+            camera.data.lens = 62
+            target = (center_x, 0.0, 2.05)
+        point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
-        camera.location.x += 0.32
-        camera.location.z += 0.10
-        point_at(camera, shot["camera_target"])
+        camera.location.x += 0.18
+        camera.location.z += 0.08
+        point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=end)
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
+        # Smooth motion between authored poses rather than abrupt linear slides.
+        for animated in (camera, *[characters[name]["root"] for name in present if name in characters]):
+            if animated.animation_data and animated.animation_data.action:
+                for fcurve in animated.animation_data.action.fcurves:
+                    for keyframe in fcurve.keyframe_points:
+                        keyframe.interpolation = "BEZIER"
         add_caption(camera, shot, scene)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(output_dir, "phase3_story.blend"))
     bpy.ops.render.render(animation=True)
