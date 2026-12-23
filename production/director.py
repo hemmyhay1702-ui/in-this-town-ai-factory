@@ -12,7 +12,7 @@ LOCATION_PRESETS = {
 }
 
 
-def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: int = 24) -> dict[str, Any]:
+def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: int = 30) -> dict[str, Any]:
     """Translate a Phase 2 story into deterministic, Blender-ready scene instructions.
 
     Test mode lowers frame rate and resolution, but deliberately preserves each
