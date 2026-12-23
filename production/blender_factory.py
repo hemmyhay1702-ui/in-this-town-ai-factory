@@ -70,7 +70,8 @@ def make_character(name, palette, index):
         ("right_arm", (0.62, 0, 1.82), (0.28, 0.38, 0.92), skin),
     ]
     for label, local, scale, mat in specs:
-        obj = cube(name + "_" + label, local, scale, mat, 0.07)
+        bevel = 0.14 if label in {"head", "torso"} else (0.10 if "leg" in label or "arm" in label else 0.07)
+        obj = cube(name + "_" + label, local, scale, mat, bevel)
         obj.parent = root
         parts[label] = obj
     eye_mat = material(name + "_eyes", (0.025, 0.025, 0.035))
@@ -122,10 +123,6 @@ def make_character(name, palette, index):
         bun.parent = root
         fringe = cube(name + "_curved_fringe", (0.08, -0.405, 2.97), (0.48, 0.17, 0.17), hair, 0.07)
         fringe.parent = root
-    for x in (-0.23, 0.23):
-        shoe_mat = material(name + "_shoe", (0.055, 0.065, 0.09))
-        shoe = cube(name + "_shoe", (x, -0.10, 0.32), (0.40, 0.58, 0.22), shoe_mat, 0.08)
-        shoe.parent = root
     # Layered outfit details and hands make silhouettes read more clearly.
     trim_mat = material(name + "_outfit_trim", (0.96, 0.82, 0.42), roughness=0.5)
     collar = cube(name + "_collar", (0, -0.255, 2.12), (0.48, 0.045, 0.12), trim_mat, 0.025)
@@ -137,12 +134,11 @@ def make_character(name, palette, index):
         cuff.parent = root
         palm = cube(name + "_palm", (x, -0.015, 1.22), (0.27, 0.30, 0.27), skin, 0.08)
         palm.parent = root
-    eye_white = material(name + "_eye_white", (0.98, 0.96, 0.88), roughness=0.35)
+    eye_white = material(name + "_eye_glint", (0.98, 0.96, 0.88), roughness=0.25, emission=0.12)
     for x in (-0.17, 0.17):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.072, location=(x, -0.374, 2.70))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.018, location=(x - 0.018, -0.423, 2.725))
         highlight = bpy.context.object
-        highlight.name = name + "_eye_white"
-        highlight.scale = (0.82, 0.55, 1.0)
+        highlight.name = name + "_eye_glint"
         highlight.data.materials.append(eye_white)
         highlight.parent = root
     root.location.x = (index - 1) * 2.2
