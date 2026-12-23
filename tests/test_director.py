@@ -18,11 +18,13 @@ def test_director_builds_sequential_scene_frames():
     assert plan["render"]["resolution_y"] > plan["render"]["resolution_x"]
 
 
-def test_test_mode_keeps_render_short():
+def test_test_mode_keeps_render_short_and_lightweight():
     story = {"characters": [{"name": "Maya"}], "scenes": [{"characters_present": ["Maya"]}]}
-    plan = build_scene_plan(story, test_mode=True, fps=12)
+    plan = build_scene_plan(story, test_mode=True, fps=24)
+    assert plan["fps"] == 12
     assert plan["frame_end"] == 24
-    assert plan["render"]["resolution_x"] == 360
+    assert plan["render"]["resolution_x"] == 240
+    assert plan["render"]["resolution_y"] == 426
 
 
 def test_director_rejects_unknown_character():
