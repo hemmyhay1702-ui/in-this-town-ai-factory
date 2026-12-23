@@ -21,7 +21,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
     character_names = [item["name"] for item in characters]
     if len(set(character_names)) != len(character_names):
         raise ValueError("Character names must be unique")
-    render_fps = min(fps, 12) if test_mode else fps
+    render_fps = min(fps, 8) if test_mode else fps
     plans = []
     cursor = 1
     for index, scene in enumerate(scenes):
@@ -31,7 +31,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             raise ValueError(f"Scene {index + 1} contains unknown characters: {sorted(unknown)}")
         if not present:
             raise ValueError(f"Scene {index + 1} must contain at least one character")
-        seconds = 2 if test_mode else max(2, int(scene.get("duration_seconds", 8)))
+        seconds = 1 if test_mode else max(2, int(scene.get("duration_seconds", 8)))
         end = cursor + seconds * render_fps - 1
         location = str(scene.get("location", "Maple Street"))
         preset = LOCATION_PRESETS.get(location.lower(), LOCATION_PRESETS["maple street"])
@@ -55,8 +55,8 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             "transition": "cut",
         })
         cursor = end + 1
-    resolution_x = 240 if test_mode else 1080
-    resolution_y = 426 if test_mode else 1920
+    resolution_x = 160 if test_mode else 1080
+    resolution_y = 284 if test_mode else 1920
     return {
         "format_version": 1,
         "title": script.get("title", "In This Town Story"),
@@ -65,6 +65,6 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
         "scenes": plans,
         "frame_start": 1,
         "frame_end": cursor - 1,
-        "render": {"engine": "BLENDER_EEVEE_NEXT", "resolution_x": resolution_x,
+        "render": {"engine": "BLENDER_WORKBENCH" if test_mode else "BLENDER_EEVEE_NEXT", "resolution_x": resolution_x,
                    "resolution_y": resolution_y, "resolution_percentage": 100},
     }
