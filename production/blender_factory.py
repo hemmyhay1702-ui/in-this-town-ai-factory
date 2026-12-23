@@ -1,0 +1,174 @@
+"""Run with Blender: blender -b --python production/blender_factory.py -- plan.json output_dir [--test-mode]"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+
+def args_after_separator():
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(args) < 2:
+        raise SystemExit("Expected scene-plan.json and output directory after --")
+    return args
+
+
+def material(name, colour, roughness=0.8):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*colour, 1.0)
+    mat.roughness = roughness
+    return mat
+
+
+def cube(name, location, scale, mat, bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    if bevel:
+        mod = obj.modifiers.new("Soft toy-like edges", "BEVEL")
+        mod.width = bevel
+        mod.segments = 2
+    return obj
+
+
+def point_at(obj, target):
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def make_character(name, palette, index):
+    skin, shirt, trousers, hair = palette
+    root = bpy.data.objects.new(name + "_root", None)
+    bpy.context.collection.objects.link(root)
+    parts = [
+        ("torso", (0, 0, 1.75), (0.9, 0.48, 1.0), shirt),
+        ("head", (0, 0, 2.65), (0.78, 0.72, 0.78), skin),
+        ("hair", (0, 0.02, 3.04), (0.82, 0.76, 0.22), hair),
+        ("left_leg", (-0.23, 0, 0.85), (0.32, 0.4, 0.9), trousers),
+        ("right_leg", (0.23, 0, 0.85), (0.32, 0.4, 0.9), trousers),
+        ("left_arm", (-0.62, 0, 1.82), (0.28, 0.38, 0.92), skin),
+        ("right_arm", (0.62, 0, 1.82), (0.28, 0.38, 0.92), skin),
+    ]
+    for label, local, scale, mat in parts:
+        obj = cube(name + "_" + label, local, scale, mat, 0.04)
+        obj.parent = root
+    eye_mat = material(name + "_eyes", (0.025, 0.025, 0.035))
+    for x in (-0.17, 0.17):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.055, location=(x, -0.365, 2.7))
+        eye = bpy.context.object
+        eye.name = name + "_eye"
+        eye.data.materials.append(eye_mat)
+        eye.parent = root
+    root.location.x = (index - 1) * 2.2
+    return root
+
+
+def build_world():
+    grass = material("Town grass", (0.22, 0.48, 0.25))
+    road = material("Road", (0.12, 0.14, 0.18))
+    white = material("Road markings", (0.9, 0.9, 0.82))
+    wall_a = material("Pastel blue building", (0.36, 0.62, 0.82))
+    wall_b = material("Warm peach building", (0.86, 0.48, 0.32))
+    roof = material("Roof", (0.18, 0.22, 0.32))
+    trunk = material("Tree trunk", (0.28, 0.16, 0.09))
+    leaves = material("Tree canopy", (0.12, 0.38, 0.18))
+    cube("Town ground", (0, 0, -0.35), (50, 50, 0.5), grass)
+    cube("Main street", (0, -1, -0.06), (48, 5, 0.12), road)
+    for x in range(-20, 22, 5):
+        cube("Road dash", (x, -1, 0.02), (2.4, 0.12, 0.025), white)
+    for x, y, wall in [(-9, 5, wall_a), (0, 7, wall_b), (9, 5, wall_a)]:
+        cube("Town building", (x, y, 2.2), (5.0, 4.0, 4.4), wall, 0.08)
+        cube("Building roof", (x, y, 4.55), (5.4, 4.4, 0.35), roof, 0.04)
+        cube("Front door", (x, y - 2.03, 1.0), (0.85, 0.08, 2.0), roof)
+        for wx in (-1.45, 1.45):
+            cube("Window", (x + wx, y - 2.05, 2.65), (0.85, 0.08, 0.9), white)
+    for x in (-15, -12, 12, 15):
+        cube("Tree trunk", (x, 2, 1.0), (0.35, 0.35, 2.0), trunk)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.25, location=(x, 2, 2.65))
+        bpy.context.object.name = "Town tree canopy"
+        bpy.context.object.data.materials.append(leaves)
+    return grass
+
+
+def main():
+    args = args_after_separator()
+    plan_path, output_dir = args[0], args[1]
+    os.makedirs(output_dir, exist_ok=True)
+    with open(plan_path, encoding="utf-8") as handle:
+        plan = json.load(handle)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    palette = [
+        (material("Maya skin", (0.72, 0.43, 0.27)), material("Maya teal", (0.12, 0.62, 0.62)), material("Maya navy", (0.12, 0.18, 0.32)), material("Maya dark hair", (0.08, 0.045, 0.03))),
+        (material("Leo skin", (0.86, 0.62, 0.43)), material("Leo orange", (0.92, 0.35, 0.12)), material("Leo jeans", (0.12, 0.25, 0.52)), material("Leo brown hair", (0.18, 0.08, 0.03))),
+        (material("Nia skin", (0.48, 0.27, 0.16)), material("Nia purple", (0.48, 0.22, 0.72)), material("Nia trousers", (0.16, 0.22, 0.28)), material("Nia black hair", (0.025, 0.02, 0.02))),
+    ]
+    build_world()
+    characters = {}
+    for index, info in enumerate(plan["characters"]):
+        characters[info["name"]] = make_character(info["name"], palette[index % len(palette)], index)
+    bpy.ops.object.camera_add(location=(8, -14, 8))
+    camera = bpy.context.object
+    camera.name = "Story camera"
+    bpy.context.scene.camera = camera
+    bpy.ops.object.light_add(type="AREA", location=(0, -8, 12))
+    key = bpy.context.object
+    key.name = "Large soft key light"
+    key.data.energy = 1800
+    key.data.shape = "DISK"
+    key.data.size = 10
+    bpy.ops.object.light_add(type="AREA", location=(-8, 5, 8))
+    fill = bpy.context.object
+    fill.data.energy = 900
+    fill.data.size = 8
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = int(plan["render"]["resolution_x"])
+    scene.render.resolution_y = int(plan["render"]["resolution_y"])
+    scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
+    scene.render.fps = int(plan["fps"])
+    scene.frame_start = int(plan["frame_start"])
+    scene.frame_end = int(plan["frame_end"])
+    scene.render.image_settings.file_format = "FFMPEG"
+    scene.render.ffmpeg.format = "MPEG4"
+    scene.render.ffmpeg.codec = "H264"
+    scene.render.filepath = os.path.join(output_dir, "phase3_story.mp4")
+    scene.world.color = (0.12, 0.12, 0.12)
+    for shot in plan["scenes"]:
+        start, end = int(shot["start_frame"]), int(shot["end_frame"])
+        centre = [0.0, 0.0, 0.0]
+        positions = shot["characters"]
+        if positions:
+            centre[0] = sum(p["position"][0] for p in positions) / len(positions)
+        for item in positions:
+            root = characters[item["character"]]
+            target = Vector(item["position"])
+            root.location = target
+            root.keyframe_insert(data_path="location", frame=start)
+            root.location.x += 0.25
+            root.keyframe_insert(data_path="location", frame=end)
+        camera.location = shot["camera"]
+        camera.keyframe_insert(data_path="location", frame=start)
+        camera.location.x += 0.35
+        camera.keyframe_insert(data_path="location", frame=end)
+        point_at(camera, shot["camera_target"])
+        camera.keyframe_insert(data_path="rotation_euler", frame=start)
+        camera.keyframe_insert(data_path="rotation_euler", frame=end)
+        scene.frame_set(start)
+    scene.render.filepath = os.path.join(output_dir, "phase3_story.mp4")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(output_dir, "phase3_story.blend"))
+    bpy.ops.render.render(animation=True)
+    with open(os.path.join(output_dir, "render_manifest.json"), "w", encoding="utf-8") as handle:
+        json.dump({"title": plan["title"], "frames": scene.frame_end, "fps": scene.render.fps,
+                   "video": "phase3_story.mp4", "blend": "phase3_story.blend",
+                   "scene_count": len(plan["scenes"])}, handle, indent=2)
+
+
+if __name__ == "__main__":
+    main()
