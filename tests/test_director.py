@@ -34,9 +34,11 @@ def test_test_mode_preserves_all_story_scene_durations():
     assert plan["estimated_duration_seconds"] == 40
     assert plan["scenes"][0]["end_frame"] == 24
     assert plan["scenes"][1]["start_frame"] == 25
-    assert plan["render"]["resolution_x"] == 240
-    assert plan["render"]["resolution_y"] == 426
-    assert plan["render"]["engine"] == "BLENDER_WORKBENCH"
+    assert plan["render"]["resolution_x"] == 320
+    assert plan["render"]["resolution_y"] == 568
+    assert plan["render"]["engine"] == "BLENDER_EEVEE_NEXT"
+    assert plan["scenes"][0]["shot_type"] == "wide_intro"
+    assert plan["scenes"][1]["shot_type"] == "medium_two_shot"
 
 
 def test_director_rejects_unknown_character():
