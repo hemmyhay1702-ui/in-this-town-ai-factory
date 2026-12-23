@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+from typing import Any
+
+
+DEFAULT_POSITIONS = [(-2.2, 0.0, 0.0), (0.0, 0.0, 0.0), (2.2, 0.0, 0.0)]
+LOCATION_PRESETS = {
+    "maple street": {"camera": (8.5, -13.5, 8.0), "target": (0.0, 0.0, 2.0), "lighting": "day"},
+    "town school": {"camera": (8.0, -14.0, 8.5), "target": (0.0, 0.0, 2.0), "lighting": "day"},
+    "community hall": {"camera": (-8.0, -13.0, 7.5), "target": (0.0, 0.0, 2.0), "lighting": "warm"},
+    "town square": {"camera": (9.0, -15.0, 8.0), "target": (0.0, 0.0, 2.0), "lighting": "day"},
+}
+
+
+def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: int = 24) -> dict[str, Any]:
+    """Translate a Phase 2 story into deterministic, Blender-ready scene instructions."""
+    characters = script.get("characters", [])
+    scenes = script.get("scenes", [])
+    if not characters or not scenes:
+        raise ValueError("A story must contain characters and scenes")
+    character_names = [item["name"] for item in characters]
+    if len(set(character_names)) != len(character_names):
+        raise ValueError("Character names must be unique")
+    plans = []
+    cursor = 1
+    for index, scene in enumerate(scenes):
+        present = scene.get("characters_present", [])
+        unknown = set(present) - set(character_names)
+        if unknown:
+            raise ValueError(f"Scene {index + 1} contains unknown characters: {sorted(unknown)}")
+        if not present:
+            raise ValueError(f"Scene {index + 1} must contain at least one character")
+        seconds = 2 if test_mode else max(2, int(scene.get("duration_seconds", 8)))
+        end = cursor + seconds * fps - 1
+        location = str(scene.get("location", "Maple Street"))
+        preset = LOCATION_PRESETS.get(location.lower(), LOCATION_PRESETS["maple street"])
+        positions = []
+        for character_index, name in enumerate(present):
+            base = DEFAULT_POSITIONS[character_index % len(DEFAULT_POSITIONS)]
+            positions.append({"character": name, "position": [base[0], base[1], base[2]]})
+        plans.append({
+            "scene_number": index + 1,
+            "beat": scene.get("beat", "Story"),
+            "location": location,
+            "start_frame": cursor,
+            "end_frame": end,
+            "characters": positions,
+            "camera": preset["camera"],
+            "camera_target": preset["target"],
+            "lighting": preset["lighting"],
+            "visual_action": scene.get("visual_action", ""),
+            "dialogue": scene.get("dialogue", []),
+            "caption_text": scene.get("caption_text", ""),
+            "transition": "cut",
+        })
+        cursor = end + 1
+    return {
+        "format_version": 1,
+        "title": script.get("title", "In This Town Story"),
+        "fps": fps,
+        "characters": characters,
+        "scenes": plans,
+        "frame_start": 1,
+        "frame_end": cursor - 1,
+        "render": {"engine": "BLENDER_EEVEE_NEXT", "resolution_x": 360 if test_mode else 1080,
+                   "resolution_y": 640 if test_mode else 1920, "resolution_percentage": 100},
+    }
