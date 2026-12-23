@@ -43,8 +43,10 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
         for character_index, name in enumerate(present):
             base = DEFAULT_POSITIONS[character_index % len(DEFAULT_POSITIONS)]
             positions.append({"character": name, "position": [base[0], base[1], base[2]]})
+        shot_type = "wide_intro" if index == 0 else ("medium_two_shot" if len(present) > 1 else "medium_close_up")
         plans.append({
             "scene_number": index + 1,
+            "shot_type": shot_type,
             "beat": scene.get("beat", "Story"),
             "location": location,
             "start_frame": cursor,
