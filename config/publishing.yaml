@@ -1,0 +1,5 @@
+publishing:
+  enabled: false
+  mode: manual_approval
+  privacy_status: private
+  require_explicit_approval: true
