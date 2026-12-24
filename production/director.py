@@ -66,6 +66,7 @@ def build_scene_plan(script: dict[str, Any], *, test_mode: bool = False, fps: in
             "camera_target": preset["target"],
             "lighting": preset["lighting"],
             "visual_action": scene.get("visual_action", ""),
+            "narration": scene.get("narration", ""),
             "dialogue": scene.get("dialogue", []),
             "caption_text": scene.get("caption_text", ""),
             "emotional_direction": scene.get("emotional_direction", "neutral"),
