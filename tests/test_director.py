@@ -49,3 +49,43 @@ def test_director_rejects_unknown_character():
         assert "unknown" in str(exc).lower()
     else:
         raise AssertionError("unknown character should be rejected")
+
+
+
+def test_director_uses_action_aware_shots_and_camera_moves():
+    story = {
+        "characters": [{"name": "Maya"}, {"name": "Leo"}],
+        "scenes": [
+            {"characters_present": ["Maya", "Leo"], "duration_seconds": 6,
+             "visual_action": "Maya and Leo walk quickly toward the school"},
+            {"characters_present": ["Maya", "Leo"], "duration_seconds": 7,
+             "visual_action": "Leo points at the surprising announcement",
+             "emotional_direction": "surprise"},
+            {"characters_present": ["Maya"], "duration_seconds": 5,
+             "location": "Classroom", "visual_action": "Maya reacts with worry"},
+        ],
+    }
+    plan = build_scene_plan(story)
+    assert plan["scenes"][0]["action_type"] == "walk"
+    assert plan["scenes"][0]["shot_type"] == "wide_intro"
+    assert plan["scenes"][1]["action_type"] == "point"
+    assert plan["scenes"][1]["shot_type"] == "over_shoulder"
+    assert plan["scenes"][2]["shot_type"] == "reaction_close_up"
+    assert plan["scenes"][0]["camera_move"] == "tracking"
+    assert plan["render"]["quality_profile"] == "production"
+    assert plan["fps"] == 24
+
+
+def test_director_supports_large_variable_cast_and_interiors():
+    story = {
+        "characters": [{"name": name} for name in ("A", "B", "C", "D", "E")],
+        "scenes": [{
+            "location": "Classroom",
+            "characters_present": ["A", "B", "C", "D", "E"],
+            "duration_seconds": 4,
+        }],
+    }
+    plan = build_scene_plan(story)
+    assert len(plan["scenes"][0]["characters"]) == 5
+    assert plan["scenes"][0]["location"] == "Classroom"
+    assert plan["scenes"][0]["camera_target"] == (0.0, 0.0, 1.8)
