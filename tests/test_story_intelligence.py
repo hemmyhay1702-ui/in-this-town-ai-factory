@@ -48,13 +48,25 @@ def test_empty_research_is_reported_clearly(tmp_path):
     assert "verified research records" in report["recommendation"]
 
 
-def test_story_dialogue_is_not_repeated_across_every_scene(tmp_path):
-    db = str(tmp_path / "dialogue.sqlite3")
+def test_story_is_narrated_and_uses_plot_specific_cast(tmp_path):
+    db = str(tmp_path / "narrated.sqlite3")
     script = generate_story(db, "a community mystery")["script"]
-    lines = [line["line"] for scene in script["scenes"] for line in scene["dialogue"]]
-    assert len(lines) == 10
-    assert len(set(lines)) == 10
-    assert all(len(line.split()) >= 7 for line in lines)
+    assert script["format"] == "narrated_in_this_town_story"
+    assert len(script["characters"]) > 3
+    assert len(script["scenes"]) >= 5
+    assert all(scene["narration"].strip() for scene in script["scenes"])
+    assert all(scene["visual_action"].strip() for scene in script["scenes"])
+    dialogue_count = sum(len(scene["dialogue"]) for scene in script["scenes"])
+    assert dialogue_count < len(script["scenes"]) * 2
+    assert check_continuity(script) == []
+
+
+def test_story_topics_select_different_story_worlds(tmp_path):
+    db = str(tmp_path / "topic.sqlite3")
+    bakery = generate_story(db, "a mysterious midnight bakery")["script"]
+    school = generate_story(db, "a school secret")["script"]
+    assert bakery["title"] == "The Bakery That Opened After Midnight"
+    assert school["title"] == "The Girl Who Was Secretly Rich"
 
 
 def test_research_rejects_negative_metrics(tmp_path):
