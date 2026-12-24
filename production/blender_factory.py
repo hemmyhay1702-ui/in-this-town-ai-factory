@@ -274,15 +274,14 @@ def build_world():
 def add_caption(camera, shot, scene):
     curve = bpy.data.curves.new("Caption_" + str(shot["scene_number"]), type="FONT")
     caption = " ".join(str(shot.get("caption_text", "")).split())
-    wrapped = textwrap.wrap(caption, width=25, break_long_words=False, break_on_hyphens=False)
-    # Keep every caption inside the safe title area; never silently chop the
-    # final word off a line with a fixed character slice.
+    wrapped = textwrap.wrap(caption, width=31, break_long_words=True, break_on_hyphens=False)
+    # Preserve every word while allowing up to three compact, phone-safe lines.
     if len(wrapped) > 3:
-        wrapped = wrapped[:2] + [" ".join(wrapped[2:])]
+        wrapped = textwrap.wrap(caption, width=39, break_long_words=True, break_on_hyphens=False)
     curve.body = "\n".join(wrapped)
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
-    curve.size = 0.17
+    curve.size = 0.135 if len(wrapped) > 2 else 0.155
     curve.extrude = 0.002
     obj = bpy.data.objects.new("Caption_" + str(shot["scene_number"]), curve)
     bpy.context.collection.objects.link(obj)
@@ -290,7 +289,7 @@ def add_caption(camera, shot, scene):
     obj.location = (0, -1.30, -7.7)
     obj.rotation_euler = (0, 0, 0)
     plate_mat = material("Caption plate " + str(shot["scene_number"]), (0.015, 0.025, 0.045), 0.9)
-    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (6.5, 1.02, 0.05), plate_mat, 0.10)
+    plate = cube("Caption backing " + str(shot["scene_number"]), (0, 0, 0), (7.7, 1.12, 0.05), plate_mat, 0.10)
     plate.parent = camera
     plate.location = (0, -1.30, -7.78)
     obj.data.materials.append(material("Caption yellow " + str(shot["scene_number"]), (1.0, 0.88, 0.12), 0.35, emission=0.18))
@@ -371,7 +370,7 @@ def main():
     # Keep the smoke render visually representative but much cheaper than
     # production: avoid the later global override that raised samples to 32.
     if requested_engine.startswith("BLENDER_EEVEE") and hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-        scene.eevee.taa_render_samples = 8 if plan.get("render", {}).get("quality_profile") == "smoke_test" else 32
+        scene.eevee.taa_render_samples = int(plan.get("render", {}).get("samples", 8 if plan.get("render", {}).get("quality_profile") == "smoke_test" else 64))
     scene.render.fps = int(plan["fps"])
     scene.frame_start = int(plan["frame_start"])
     scene.frame_end = int(plan["frame_end"])
@@ -456,20 +455,20 @@ def main():
                 right.rotation_euler.y = 0.06
                 left.keyframe_insert(data_path="rotation_euler", frame=end)
                 right.keyframe_insert(data_path="rotation_euler", frame=end)
-                # Gentle alternating leg motion gives the characters a readable
-                # walk/weight-shift cycle during each story beat.
+                # Action-specific acting: walk/run beats travel with a repeating
+                # gait; dialogue/reaction beats use planted feet and expressive gestures.
                 left_leg = character["parts"]["left_leg"]
                 right_leg = character["parts"]["right_leg"]
-                # Repeat a four-beat gait across the shot instead of a
-                # single start/end leg swap. Arms counter-swing with the feet.
                 span = max(4, end - start)
-                gait = [
-                    (start, -0.22, 0.22),
-                    (start + span // 4, 0.0, 0.0),
-                    (start + span // 2, 0.22, -0.22),
-                    (start + (3 * span) // 4, 0.0, 0.0),
-                    (end, -0.22, 0.22),
-                ]
+                action_type = str(shot.get("action_type", "idle")).lower()
+                moving = action_type == "walk"
+                stride = 0.34 if "run" in action_text or "rush" in action_text else 0.22
+                gait = (
+                    [(start + span * step // 4, a * stride, b * stride) for step, a, b in
+                     ((0, -1, 1), (1, 0, 0), (2, 1, -1), (3, 0, 0), (4, -1, 1))]
+                    if moving else
+                    [(start, 0.0, 0.0), (start + span // 2, 0.025, -0.025), (end, 0.0, 0.0)]
+                )
                 for frame, left_angle, right_angle in gait:
                     left_leg.rotation_euler.x = left_angle
                     right_leg.rotation_euler.x = right_angle
@@ -487,7 +486,7 @@ def main():
                                       (start + span // 2, 0.0), (start + (3 * span) // 4, 0.035),
                                       (end, 0.0)):
                     progress = (frame - start) / span
-                    root.location.x = base_x + 0.22 * progress
+                    root.location.x = base_x + ((0.9 if moving else 0.12) * progress)
                     root.location.z = base_z + offset
                     root.keyframe_insert(data_path="location", frame=frame)
             else:
@@ -514,6 +513,10 @@ def main():
             camera.location = (center_x + 0.85, -7.7, 3.75)
             camera.data.lens = 76
             target = (center_x, 0.0, 2.48)
+        elif shot_type in {"tracking_wide", "tracking_medium"}:
+            camera.location = (center_x - 1.2, -10.5, 4.7)
+            camera.data.lens = 52 if shot_type == "tracking_wide" else 64
+            target = (center_x, 0.0, 1.9)
         else:
             camera.location = (center_x, -8.8, 4.1)
             camera.data.lens = 62
@@ -521,8 +524,15 @@ def main():
         point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
-        camera.location.x += 0.18
-        camera.location.z += 0.08
+        camera_move = str(shot.get("camera_move", "slow_pan"))
+        if camera_move == "push_in":
+            camera.location.y += 1.0
+            camera.data.lens += 5
+        elif camera_move == "tracking":
+            camera.location.x += 0.9
+        else:
+            camera.location.x += 0.65
+            camera.location.z += 0.18
         point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=end)
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
