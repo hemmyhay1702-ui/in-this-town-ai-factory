@@ -268,6 +268,48 @@ def build_world():
     square_set.append(cube("Town square fountain basin", (0, 4.1, 0.72), (2.0, 1.1, 0.28), teal, 0.12))
     for x in (-3.6, 3.6):
         square_set.append(cube("Square flower planter", (x, 4.0, 0.42), (1.2, 0.85, 0.72), brick, 0.10))
+
+    # Interior sets are purpose-built and switched per shot. They replace the
+    # generic outdoor backdrop with readable classroom/home/shop staging.
+    interior_names = ("school hallway", "classroom", "maya's home", "home",
+                      "living room", "bedroom", "shop", "community centre")
+    for interior_name in interior_names:
+        location_sets[interior_name] = []
+        room = location_sets[interior_name]
+        room.append(cube(interior_name + " floor", (0, 1.0, -0.12), (13, 11, 0.22), pavement, 0.06))
+        room.append(cube(interior_name + " back wall", (0, 5.7, 3.0), (13, 0.22, 6.2), cream, 0.06))
+        room.append(cube(interior_name + " left wall", (-6.4, 1.0, 3.0), (0.22, 9.5, 6.2), cream, 0.06))
+        room.append(cube(interior_name + " right wall", (6.4, 1.0, 3.0), (0.22, 9.5, 6.2), cream, 0.06))
+        room.append(cube(interior_name + " feature panel", (0, 5.54, 3.7), (4.4, 0.10, 1.25), teal, 0.04))
+    classroom = location_sets["classroom"]
+    classroom.append(cube("Classroom whiteboard", (0, 5.45, 3.65), (4.8, 0.12, 1.5), white, 0.04))
+    for row in range(2):
+        for col in range(3):
+            x, y = (col - 1) * 2.7, -1.0 + row * 2.3
+            classroom.append(cube("Classroom desk", (x, y, 1.05), (1.8, 0.85, 0.14), trunk, 0.05))
+            classroom.append(cube("Classroom chair", (x, y + 0.72, 0.62), (0.72, 0.65, 0.12), teal, 0.04))
+    hallway = location_sets["school hallway"]
+    for x in (-4.2, -1.4, 1.4, 4.2):
+        hallway.append(cube("Hallway locker", (x, 5.48, 1.7), (1.15, 0.22, 3.2), teal, 0.06))
+    living = location_sets["living room"]
+    for x in (-1.7, 1.7):
+        living.append(cube("Living room sofa seat", (x, 2.0, 0.72), (2.6, 1.0, 0.42), teal, 0.18))
+        living.append(cube("Living room sofa back", (x, 2.42, 1.45), (2.6, 0.30, 1.2), teal, 0.16))
+    living.append(cube("Living room coffee table", (0, -0.3, 0.75), (2.8, 1.35, 0.16), trunk, 0.06))
+    bedroom = location_sets["bedroom"]
+    bedroom.append(cube("Bedroom bed frame", (0, 2.4, 0.48), (3.5, 4.0, 0.45), trunk, 0.10))
+    bedroom.append(cube("Bedroom mattress", (0, 2.1, 0.82), (3.4, 3.6, 0.35), cream, 0.12))
+    bedroom.append(cube("Bedroom headboard", (0, 4.2, 1.45), (3.6, 0.25, 1.5), teal, 0.08))
+    home = location_sets["home"]
+    home.extend(living[:])
+    shop = location_sets["shop"]
+    shop.append(cube("Shop service counter", (0, 3.1, 1.05), (5.0, 0.95, 1.25), trunk, 0.08))
+    for x in (-3.8, 0.0, 3.8):
+        shop.append(cube("Shop display shelf", (x, 5.25, 2.2), (1.6, 0.28, 3.2), teal, 0.05))
+    community = location_sets["community centre"]
+    community.append(cube("Community centre welcome desk", (0, 3.0, 1.0), (4.4, 1.0, 1.0), trunk, 0.08))
+    for x in (-4.5, 4.5):
+        community.append(cube("Community centre banner", (x, 5.45, 4.5), (2.2, 0.12, 0.8), brick, 0.04))
     return {"grass": grass, "location_sets": location_sets}
 
 
