@@ -32,11 +32,24 @@ def check_continuity(script: dict[str, Any]) -> list[str]:
     if numbers != list(range(1, len(scenes) + 1)):
         errors.append("Scene numbers must be sequential starting at 1.")
     for scene in scenes:
+        number = scene.get("scene_number")
         unknown = set(scene.get("characters_present", [])) - characters
         if unknown:
-            errors.append(f"Scene {scene.get('scene_number')} uses unknown characters: {sorted(unknown)}")
-        if not scene.get("dialogue"):
-            errors.append(f"Scene {scene.get('scene_number')} has no dialogue.")
+            errors.append(f"Scene {number} uses unknown characters: {sorted(unknown)}")
+        if not scene.get("narration", "").strip():
+            errors.append(f"Scene {number} has no story narration.")
+        if not scene.get("visual_action", "").strip():
+            errors.append(f"Scene {number} has no visual staging instructions.")
         if not scene.get("location"):
-            errors.append(f"Scene {scene.get('scene_number')} has no location.")
+            errors.append(f"Scene {number} has no location.")
+        if not scene.get("characters_present"):
+            errors.append(f"Scene {number} must show at least one character.")
+        for line in scene.get("dialogue", []):
+            if line.get("character") not in characters:
+                errors.append(f"Scene {number} dialogue uses an unknown character.")
+    if script.get("format") == "narrated_in_this_town_story":
+        if not script.get("hook"):
+            errors.append("Narrated episodes must have an opening hook.")
+        if not script.get("ending"):
+            errors.append("Narrated episodes must have a clear ending.")
     return errors
