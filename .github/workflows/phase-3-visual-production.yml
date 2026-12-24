@@ -41,11 +41,21 @@ jobs:
           with open("data/phase3-story.json", encoding="utf-8") as f:
               story = json.load(f)["story"]["script"]
           plan = create_visual_plan(story, "data/phase3-scene-plan.json", test_mode=True)
-          assert len(plan["scenes"]) == 5, "Expected all five story scenes"
-          assert plan["estimated_duration_seconds"] == story["estimated_duration_seconds"]
-          assert plan["estimated_duration_seconds"] == 68
-          assert plan["frame_end"] == 136
-          print(f"Validated {len(plan['scenes'])} scenes / {plan['estimated_duration_seconds']} seconds")
+          expected_scene_count = len(story["scenes"])
+          expected_duration = sum(max(2, int(scene.get("duration_seconds", 8))) for scene in story["scenes"])
+          expected_frames = expected_duration * plan["fps"]
+          assert expected_scene_count > 0, "Story must contain at least one scene"
+          assert len(plan["scenes"]) == expected_scene_count, (
+              f"Expected {expected_scene_count} planned scenes, got {len(plan['scenes'])}"
+          )
+          assert plan["estimated_duration_seconds"] == expected_duration
+          assert plan["frame_end"] == expected_frames
+          assert plan["scenes"][0]["start_frame"] == 1
+          assert plan["scenes"][-1]["end_frame"] == plan["frame_end"]
+          print(
+              f"Validated {expected_scene_count} scenes / "
+              f"{expected_duration} seconds / {expected_frames} frames"
+          )
           PY
       - name: Render complete story sequence in Blender
         run: blender --background --factory-startup --python production/blender_factory.py -- data/phase3-scene-plan.json artifacts/phase3 --test-mode
@@ -56,12 +66,19 @@ jobs:
           test -s artifacts/phase3/render_manifest.json
           python - <<'PY'
           import json
+          with open("data/phase3-scene-plan.json", encoding="utf-8") as f:
+              plan = json.load(f)
           with open("artifacts/phase3/render_manifest.json", encoding="utf-8") as f:
               manifest = json.load(f)
-          assert manifest["scene_count"] == 5
+          expected_scene_count = len(plan["scenes"])
+          expected_duration = plan["estimated_duration_seconds"]
+          expected_frames = plan["frame_end"]
+          assert manifest["scene_count"] == expected_scene_count, (
+              f"Manifest scene count {manifest['scene_count']} != {expected_scene_count}"
+          )
           assert manifest["captions_included"] is True
-          assert abs(manifest["duration_seconds"] - 68) <= 1
-          assert manifest["frames"] == 136
+          assert abs(manifest["duration_seconds"] - expected_duration) <= 1
+          assert manifest["frames"] == expected_frames
           print(json.dumps(manifest, indent=2))
           PY
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 artifacts/phase3/phase3_story.mp4
