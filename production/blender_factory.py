@@ -368,8 +368,10 @@ def main():
     scene.render.resolution_x = int(plan["render"]["resolution_x"])
     scene.render.resolution_y = int(plan["render"]["resolution_y"])
     scene.render.resolution_percentage = int(plan["render"]["resolution_percentage"])
+    # Keep the smoke render visually representative but much cheaper than
+    # production: avoid the later global override that raised samples to 32.
     if requested_engine.startswith("BLENDER_EEVEE") and hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-        scene.eevee.taa_render_samples = 8
+        scene.eevee.taa_render_samples = 8 if plan.get("render", {}).get("quality_profile") == "smoke_test" else 32
     scene.render.fps = int(plan["fps"])
     scene.frame_start = int(plan["frame_start"])
     scene.frame_end = int(plan["frame_end"])
@@ -389,9 +391,6 @@ def main():
     scene.render.image_settings.color_mode = "RGBA"
     scene.view_settings.exposure = 0.35
     scene.view_settings.gamma = 1.0
-    if requested_engine.startswith("BLENDER_EEVEE"):
-        if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
-            scene.eevee.taa_render_samples = max(32, scene.eevee.taa_render_samples)
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
         active_location = str(shot.get("location", "Maple Street")).lower()
