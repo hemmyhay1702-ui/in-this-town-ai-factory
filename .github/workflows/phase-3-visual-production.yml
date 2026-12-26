@@ -32,8 +32,12 @@ jobs:
       - name: Prepare output directories
         run: mkdir -p data artifacts/phase3
       - name: Create a sample Phase 2 story
+        env:
+          GROQ_API: ${{ secrets.GROQ_API }}
         run: python -m agents.phase2_cli --db data/phase3-demo.sqlite3 --topic "a school fair misunderstanding" > data/phase3-story.json
       - name: Build and validate full-duration visual plan
+        env:
+          GROQ_API: ${{ secrets.GROQ_API }}
         run: |
           python - <<'PY'
           import json
