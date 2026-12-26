@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 from database.database import connect
 from agents.research_agent import initialize_research_storage
 from agents.story_checks import check_continuity, originality_score
+from agents.groq_client import chat_json
 
 
 # Each blueprint is a complete narrated episode. The cast belongs to the plot:
@@ -189,6 +191,71 @@ def _make_script(topic: str, blueprint: dict[str, Any], trend_context: list[str]
     }
 
 
+def _generate_ai_script(topic: str, trend_context: list[str]) -> dict[str, Any]:
+    """Generate a fresh narrated episode with Groq instead of selecting a fixed blueprint."""
+    system_prompt = (
+        "You are the lead story writer for In This Town, a polished Roblox-style animated "
+        "town-story channel. Create original, coherent, emotionally engaging stories. "
+        "Narration must carry the plot and describe events as they unfold; dialogue is "
+        "selective and must never dominate. Use a plot-appropriate variable cast, not a "
+        "fixed number of characters. Every scene must be visually stageable in a 3D town. "
+        "Return only one valid JSON object matching the requested schema."
+    )
+    schema = {
+        "title": "string",
+        "topic": "string",
+        "format": "narrated_in_this_town_story",
+        "storytelling_style": "Narration carries the plot; dialogue is selective.",
+        "hook": "A compelling opening hook.",
+        "summary": "A concise story summary.",
+        "characters": [{"name": "string", "personality": "string", "role": "string"}],
+        "scenes": [{
+            "scene_number": 1,
+            "beat": "string",
+            "location": "string",
+            "characters_present": ["character name"],
+            "duration_seconds": 10,
+            "emotional_direction": "string",
+            "narration": "Several sentences that advance the plot.",
+            "visual_action": "Specific visible actions, staging, props and environment.",
+            "dialogue": [{"character": "character name", "line": "short purposeful line"}],
+            "sound_effect_instruction": "Subtle scene ambience; narration stays foregrounded.",
+            "caption_text": "Narration text for captions."
+        }],
+        "ending": "A satisfying resolution and meaningful takeaway."
+    }
+    user_prompt = (
+        f"Create a completely original In This Town episode about: {topic!r}. "
+        "Write 5 to 9 scenes, usually 8 to 14 seconds each. Include a strong hook, "
+        "clear cause and effect, escalating complications, a reveal or meaningful turn, "
+        "and a satisfying ending. Make the cast only as large as the plot needs. "
+        "Keep dialogue sparse (usually 0-1 short lines per scene); narration should "
+        "carry most of the story. Make each visual_action concrete enough for a 3D "
+        "animation system to stage. Use consistent character names and locations. "
+        "Do not copy existing story templates. If useful, consider these broad trend "
+        f"themes without forcing them: {json.dumps(trend_context)}. "
+        f"Return JSON matching this shape: {json.dumps(schema)}"
+    )
+    result = chat_json(system_prompt, user_prompt, max_tokens=7000)
+    result["topic"] = topic
+    result["format"] = "narrated_in_this_town_story"
+    result["storytelling_style"] = (
+        "Narration carries the plot; characters visually act out events. "
+        "Dialogue is selective and supports key moments."
+    )
+    result["generation_method"] = "groq_llm"
+    result["trend_context"] = trend_context
+    for index, scene in enumerate(result.get("scenes", []), start=1):
+        scene["scene_number"] = index
+        scene.setdefault("dialogue", [])
+        scene.setdefault("sound_effect_instruction", "Subtle scene ambience; narration remains clear and foregrounded.")
+        scene["caption_text"] = scene.get("caption_text") or scene.get("narration", "")
+    result["estimated_duration_seconds"] = sum(
+        max(3, int(scene.get("duration_seconds", 10))) for scene in result.get("scenes", [])
+    )
+    return result
+
+
 def generate_story(database_path: str, topic: str = "a neighbourhood misunderstanding") -> dict[str, Any]:
     topic = topic.strip()
     if not topic:
@@ -200,8 +267,14 @@ def generate_story(database_path: str, topic: str = "a neighbourhood misundersta
     previous = [dict(row) for row in old]
     trends = json.loads(report_row["report_json"]) if report_row else {}
     trend_context = [item["theme"] for item in trends.get("themes", [])[:3]]
-    blueprint = _select_blueprint(topic, previous)
-    script = _make_script(topic, blueprint, trend_context)
+    if os.getenv("GROQ_API", "").strip():
+        # If the API is configured, fail clearly on provider errors rather than
+        # silently reverting to a repeated hardcoded story.
+        script = _generate_ai_script(topic, trend_context)
+    else:
+        # Offline mode keeps unit tests and local development usable without credentials.
+        blueprint = _select_blueprint(topic, previous)
+        script = _make_script(topic, blueprint, trend_context)
     score = originality_score(script["title"], script["summary"], previous)
     errors = check_continuity(script)
     if errors:
