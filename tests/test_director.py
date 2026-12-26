@@ -112,3 +112,42 @@ def test_scene_director_rejects_actions_for_absent_characters():
     actions = _ensure_character_actions({"character_actions": {"Stranger": "walks away"}}, planned)
     assert list(actions) == ["Maya"]
     assert "react" in actions["Maya"].lower()
+
+
+def test_scene_director_asset_requirements_are_semantic_and_catalogue_checked():
+    from agents.director_agent import _normalise_asset_requirements
+
+    catalogue = {
+        "props": {"smartphone": {}},
+        "backgrounds": {"window": {}},
+    }
+    requirements = _normalise_asset_requirements([
+        {"category": "prop", "description": "A readable smartphone in Maya's hand",
+         "purpose": "The phone reveals the message", "preferred_catalogue_id": "smartphone",
+         "required": True},
+        {"category": "environment", "description": "A detailed school corridor",
+         "purpose": "Establish the location", "preferred_catalogue_id": "not_real"},
+        {"category": "unknown", "description": "Ignore this invalid category"},
+        {"category": "animation", "description": "A natural walking cycle",
+         "purpose": "Maya enters the classroom"},
+    ], catalogue)
+
+    assert len(requirements) == 3
+    assert requirements[0]["preferred_catalogue_id"] == "smartphone"
+    assert requirements[0]["required"] is True
+    assert requirements[1]["preferred_catalogue_id"] is None
+    assert requirements[2]["category"] == "animation"
+
+
+def test_scene_director_staging_positions_only_include_present_characters():
+    from agents.director_agent import _ensure_character_actions
+
+    planned = {
+        "characters": [{"character": "Maya"}, {"character": "Leo"}],
+        "visual_action": "Maya reveals the letter while Leo watches.",
+    }
+    actions = _ensure_character_actions({"character_actions": {"Maya": "Maya unfolds the letter"}}, planned)
+
+    assert set(actions) == {"Maya", "Leo"}
+    assert actions["Maya"] == "Maya unfolds the letter"
+    assert "watches" in actions["Leo"]
