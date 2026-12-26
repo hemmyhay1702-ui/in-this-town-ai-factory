@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "style": "bright, polished, toy-like Roblox-inspired 3D story world",
+  "props": {
+    "smartphone": {
+      "label": "smartphone",
+      "aliases": [
+        "phone",
+        "mobile phone",
+        "cell phone"
+      ],
+      "kind": "phone"
+    },
+    "school_bag": {
+      "label": "school backpack",
+      "aliases": [
+        "backpack",
+        "school bag",
+        "bag"
+      ],
+      "kind": "bag"
+    },
+    "book_stack": {
+      "label": "stack of books",
+      "aliases": [
+        "book",
+        "books",
+        "textbook",
+        "notebook"
+      ],
+      "kind": "books"
+    },
+    "laptop": {
+      "label": "laptop computer",
+      "aliases": [
+        "laptop",
+        "computer"
+      ],
+      "kind": "laptop"
+    },
+    "desk": {
+      "label": "desk",
+      "aliases": [
+        "desk",
+        "table",
+        "counter"
+      ],
+      "kind": "desk"
+    },
+    "chair": {
+      "label": "chair",
+      "aliases": [
+        "chair",
+        "seat"
+      ],
+      "kind": "chair"
+    },
+    "parcel": {
+      "label": "wrapped parcel",
+      "aliases": [
+        "parcel",
+        "package",
+        "box",
+        "gift box"
+      ],
+      "kind": "parcel"
+    },
+    "envelope": {
+      "label": "letter envelope",
+      "aliases": [
+        "envelope",
+        "letter",
+        "note"
+      ],
+      "kind": "envelope"
+    },
+    "trophy": {
+      "label": "trophy",
+      "aliases": [
+        "trophy",
+        "award",
+        "prize"
+      ],
+      "kind": "trophy"
+    },
+    "microphone": {
+      "label": "microphone",
+      "aliases": [
+        "microphone",
+        "mic"
+      ],
+      "kind": "microphone"
+    },
+    "bouquet": {
+      "label": "flower bouquet",
+      "aliases": [
+        "bouquet",
+        "flowers",
+        "flower"
+      ],
+      "kind": "bouquet"
+    },
+    "cake": {
+      "label": "celebration cake",
+      "aliases": [
+        "cake",
+        "birthday cake"
+      ],
+      "kind": "cake"
+    },
+    "water_bottle": {
+      "label": "water bottle",
+      "aliases": [
+        "water bottle",
+        "bottle"
+      ],
+      "kind": "bottle"
+    },
+    "ball": {
+      "label": "sports ball",
+      "aliases": [
+        "ball",
+        "football",
+        "soccer ball"
+      ],
+      "kind": "ball"
+    },
+    "clipboard": {
+      "label": "clipboard",
+      "aliases": [
+        "clipboard",
+        "form",
+        "paperwork"
+      ],
+      "kind": "clipboard"
+    },
+    "key": {
+      "label": "key",
+      "aliases": [
+        "key",
+        "keys"
+      ],
+      "kind": "key"
+    }
+  },
+  "backgrounds": {
+    "wall_poster": {
+      "label": "wall poster",
+      "aliases": [
+        "poster",
+        "notice",
+        "announcement",
+        "wall display"
+      ],
+      "kind": "poster"
+    },
+    "window": {
+      "label": "window",
+      "aliases": [
+        "window",
+        "windows",
+        "glass"
+      ],
+      "kind": "window"
+    },
+    "potted_plant": {
+      "label": "potted plant",
+      "aliases": [
+        "plant",
+        "potted plant",
+        "flower pot"
+      ],
+      "kind": "plant"
+    },
+    "bunting": {
+      "label": "colourful bunting",
+      "aliases": [
+        "bunting",
+        "party flags",
+        "decorations"
+      ],
+      "kind": "bunting"
+    },
+    "bookshelf": {
+      "label": "bookshelf",
+      "aliases": [
+        "bookshelf",
+        "bookcase",
+        "shelves"
+      ],
+      "kind": "bookshelf"
+    },
+    "lockers": {
+      "label": "school lockers",
+      "aliases": [
+        "lockers",
+        "locker"
+      ],
+      "kind": "lockers"
+    },
+    "street_lamp": {
+      "label": "street lamp",
+      "aliases": [
+        "street lamp",
+        "lamp post",
+        "lamp"
+      ],
+      "kind": "lamp"
+    },
+    "notice_board": {
+      "label": "notice board",
+      "aliases": [
+        "notice board",
+        "bulletin board",
+        "board"
+      ],
+      "kind": "notice_board"
+    }
+  }
+}

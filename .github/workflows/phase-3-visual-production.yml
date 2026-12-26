@@ -83,13 +83,40 @@ jobs:
           assert manifest["captions_included"] is True
           assert abs(manifest["duration_seconds"] - expected_duration) <= 1
           assert manifest["frames"] == expected_frames
+          with open("data/phase3-story.json", encoding="utf-8") as f:
+              story = json.load(f)["story"]["script"]
+          expected_character_actions = sum(len(scene.get("characters_present", [])) for scene in story["scenes"])
+          assert manifest["character_action_count"] >= expected_character_actions, (
+              f"Only {manifest['character_action_count']} character action cues were applied; "
+              f"expected at least {expected_character_actions}"
+          )
           print(json.dumps(manifest, indent=2))
           PY
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 artifacts/phase3/phase3_story.mp4
+      - name: Build visual benchmark plan
+        run: python -m benchmarks.build_visual_benchmark
+      - name: Render visual benchmark in Blender
+        run: blender --background --factory-startup --python production/blender_factory.py -- benchmarks/visual_benchmark_plan.json artifacts/visual-benchmark
+      - name: Verify the visual benchmark consumed AI director details
+        run: |
+          python - <<'PY'
+          import json
+          with open("artifacts/visual-benchmark/render_manifest.json", encoding="utf-8") as f:
+              manifest = json.load(f)
+          assert manifest["ai_director_details_consumed"] is True
+          assert manifest["director_prop_count"] >= 1
+          assert manifest["director_background_count"] >= 1
+          assert manifest["character_action_count"] >= 1
+          assert manifest["scene_count"] == 3
+          print(json.dumps(manifest, indent=2))
+          PY
+
       - name: Upload Phase 3 render
         uses: actions/upload-artifact@v4
         with:
-          name: phase-3-visual-production-demo
-          path: artifacts/phase3/
+          name: phase-3-visual-production-and-visual-benchmark
+          path: |
+            artifacts/phase3/
+            artifacts/visual-benchmark/
           if-no-files-found: error
           retention-days: 30
