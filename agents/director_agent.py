@@ -44,7 +44,7 @@ def _ensure_character_actions(directive: dict[str, Any], planned: dict[str, Any]
     # Keep the fallback tied to the beat when the beat itself gives a more
     # specific movement cue, while always retaining the validated action.
     if action_type == "walk" and any(word in visual_lower for word in ("run", "rush", "hurry", "sprint")):
-        fallback_action = "runs or hurries in the same screen direction, matching the scene's movement"
+        fallback_action = "walks briskly or runs in the same screen direction, matching the scene's movement"
     for name in present_names:
         if name not in actions:
             actions[name] = f"{name} {fallback_action}. Beat: {visual[:110]}"[:360]
