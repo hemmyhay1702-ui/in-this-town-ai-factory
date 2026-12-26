@@ -42,6 +42,7 @@ def chat_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 7000) -
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "InThisTownAIFactory/0.1 (GitHub Actions; https://github.com/hemmyhay1702-ui/in-this-town-ai-factory)",
         },
         method="POST",
     )
