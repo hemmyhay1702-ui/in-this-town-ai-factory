@@ -227,6 +227,7 @@ def _mark_director_details_consumed(shot, key, count):
         details.get("props") or details.get("background_details")
         or details.get("character_actions") or details.get("lighting_mood")
         or details.get("composition") or details.get("director_notes")
+        or details.get("asset_requirements") or details.get("staging")
     )
     shot["ai_director_details"] = details
 
@@ -642,6 +643,25 @@ def main():
                 if end < scene.frame_end:
                     prop.keyframe_insert(data_path="hide_render", frame=end + 1)
         present = {item["character"]: item for item in shot["characters"]}
+        # Apply the AI director's screen-space blocking before character animation.
+        staging = director_details.get("staging") or {}
+        staged_positions = staging.get("character_positions", {}) if isinstance(staging, dict) else {}
+        if isinstance(staged_positions, dict):
+            for character_name, screen_position in staged_positions.items():
+                if character_name not in present or not isinstance(screen_position, str):
+                    continue
+                position = present[character_name]["position"]
+                tokens = screen_position.lower()
+                if "left" in tokens:
+                    position[0] = -2.2
+                elif "right" in tokens:
+                    position[0] = 2.2
+                elif "center" in tokens:
+                    position[0] = 0.0
+                if "foreground" in tokens:
+                    position[1] = -0.9
+                elif "background" in tokens:
+                    position[1] = 0.9
         for name, character in characters.items():
             root = character["root"]
             if name in present:
@@ -758,6 +778,15 @@ def main():
             camera.location = (center_x, -8.8, 4.1)
             camera.data.lens = 62
             target = (center_x, 0.0, 2.05)
+        # Fine-tune the planned shot using the director's lens and camera height.
+        details_lens = director_details.get("lens_mm")
+        if isinstance(details_lens, (int, float)):
+            camera.data.lens = max(24, min(85, float(details_lens)))
+        camera_height = str(director_details.get("camera_height", "eye_level")).lower()
+        if camera_height == "low":
+            camera.location.z = max(2.6, camera.location.z - 0.8)
+        elif camera_height == "high":
+            camera.location.z += 0.9
         point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
@@ -837,6 +866,8 @@ def main():
             "director_prop_count": sum(int((shot.get("ai_director_details") or {}).get("blender_prop_objects_created", 0)) for shot in plan["scenes"]),
             "director_background_count": sum(int((shot.get("ai_director_details") or {}).get("blender_background_objects_created", 0)) for shot in plan["scenes"]),
             "character_action_count": sum(len((shot.get("ai_director_details") or {}).get("character_actions", {})) for shot in plan["scenes"]),
+            "asset_requirement_count": sum(len((shot.get("ai_director_details") or {}).get("asset_requirements", [])) for shot in plan["scenes"]),
+            "staged_character_count": sum(len(((shot.get("ai_director_details") or {}).get("staging") or {}).get("character_positions", {})) for shot in plan["scenes"]),
             "director_scene_notes": [
                 {"scene_number": shot.get("scene_number"),
                  "composition": (shot.get("ai_director_details") or {}).get("composition", ""),
