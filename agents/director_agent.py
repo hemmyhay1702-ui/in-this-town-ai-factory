@@ -102,15 +102,7 @@ def _apply_ai_scene_direction(script: dict[str, Any], plan: dict[str, Any]) -> N
         visual_action = directive.get("visual_action")
         if isinstance(visual_action, str) and visual_action.strip():
             planned["visual_action"] = visual_action.strip()[:700]
-        present_names = {item["character"] for item in planned["characters"]}
-        raw_actions = directive.get("character_actions", {})
-        if not isinstance(raw_actions, dict):
-            raw_actions = {}
-        character_actions = {
-            str(name): str(description).strip()[:240]
-            for name, description in raw_actions.items()
-            if name in present_names and isinstance(description, str) and description.strip()
-        }
+        character_actions = _ensure_character_actions(directive, planned)
         lighting = directive.get("lighting_mood", "daylight")
         planned["ai_director_details"] = {
             "props": _normalise_ids(directive.get("props"), catalogue, "props", 5),
