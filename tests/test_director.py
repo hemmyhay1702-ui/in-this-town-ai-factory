@@ -89,3 +89,26 @@ def test_director_supports_large_variable_cast_and_interiors():
     assert len(plan["scenes"][0]["characters"]) == 5
     assert plan["scenes"][0]["location"] == "Classroom"
     assert plan["scenes"][0]["camera_target"] == (0.0, 0.0, 1.8)
+
+
+def test_scene_director_fills_missing_character_animation_cues():
+    from agents.director_agent import _ensure_character_actions
+
+    planned = {
+        "action_type": "walk",
+        "visual_action": "Maya and Leo hurry toward the school entrance",
+        "characters": [{"character": "Maya"}, {"character": "Leo"}],
+    }
+    actions = _ensure_character_actions({"character_actions": {"Maya": "Maya walks toward the entrance"}}, planned)
+    assert set(actions) == {"Maya", "Leo"}
+    assert "walk" in actions["Leo"].lower()
+    assert actions["Maya"] == "Maya walks toward the entrance"
+
+
+def test_scene_director_rejects_actions_for_absent_characters():
+    from agents.director_agent import _ensure_character_actions
+
+    planned = {"action_type": "react", "characters": [{"character": "Maya"}]}
+    actions = _ensure_character_actions({"character_actions": {"Stranger": "walks away"}}, planned)
+    assert list(actions) == ["Maya"]
+    assert "react" in actions["Maya"].lower()
