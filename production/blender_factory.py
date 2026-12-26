@@ -51,6 +51,183 @@ def point_at(obj, target):
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
+def _catalogue_asset_id(value, section):
+    """Resolve a validated catalogue ID; never create arbitrary Blender objects."""
+    key = str(value).strip().lower().replace("-", "_").replace(" ", "_")
+    catalogue_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "asset_catalog.json")
+    with open(catalogue_path, encoding="utf-8") as handle:
+        catalogue = json.load(handle)
+    return key if key in catalogue.get(section, {}) else None
+
+
+def _add_director_prop(asset_id, index, total):
+    """Build a readable prototype prop selected by the AI scene director."""
+    mats = {
+        "accent": material("Director prop accent", (0.98, 0.68, 0.16), roughness=0.5),
+        "teal": material("Director prop teal", (0.05, 0.48, 0.50), roughness=0.55),
+        "dark": material("Director prop dark", (0.035, 0.055, 0.085), roughness=0.45),
+        "paper": material("Director prop paper", (0.96, 0.91, 0.76), roughness=0.8),
+        "green": material("Director prop green", (0.12, 0.43, 0.20), roughness=0.85),
+        "pink": material("Director prop flower", (0.92, 0.22, 0.48), roughness=0.6),
+    }
+    x = (index - (total - 1) / 2) * 0.95
+    y, base = -0.85, 0.35
+    made = []
+
+    def add(obj):
+        made.append(obj)
+        return obj
+
+    if asset_id == "smartphone":
+        add(cube("AI prop smartphone", (x, y, base + 0.55), (0.38, 0.10, 0.68), mats["dark"], 0.055))
+        add(cube("AI prop phone screen", (x, y - 0.058, base + 0.56), (0.31, 0.018, 0.54), mats["teal"], 0.025))
+    elif asset_id in {"book_stack", "envelope", "clipboard"}:
+        layers = 3 if asset_id == "book_stack" else 1
+        for layer in range(layers):
+            face = mats["paper"] if asset_id != "book_stack" else (mats["teal"] if layer % 2 == 0 else mats["accent"])
+            add(cube("AI prop " + asset_id, (x, y, base + 0.10 + layer * 0.12), (0.78, 0.58, 0.10), face, 0.035))
+        if asset_id == "clipboard":
+            add(cube("AI clipboard clip", (x, y - 0.30, base + 0.25), (0.18, 0.04, 0.08), mats["dark"], 0.02))
+    elif asset_id == "school_bag":
+        add(cube("AI prop school bag", (x, y, base + 0.55), (0.68, 0.38, 0.88), mats["teal"], 0.15))
+        add(cube("AI prop bag pocket", (x, y - 0.22, base + 0.34), (0.44, 0.08, 0.30), mats["accent"], 0.07))
+    elif asset_id in {"desk", "chair"}:
+        width = 1.25 if asset_id == "desk" else 0.72
+        top_z = base + (0.95 if asset_id == "desk" else 0.55)
+        add(cube("AI prop " + asset_id + " top", (x, y, top_z), (width, 0.78, 0.14), mats["teal"], 0.05))
+        for leg_x in (-width * 0.38, width * 0.38):
+            add(cube("AI prop " + asset_id + " leg", (x + leg_x, y, top_z / 2), (0.10, 0.12, top_z), mats["dark"], 0.02))
+        if asset_id == "chair":
+            add(cube("AI prop chair back", (x, y + 0.32, top_z + 0.48), (0.72, 0.12, 0.95), mats["teal"], 0.05))
+    elif asset_id == "laptop":
+        add(cube("AI prop laptop base", (x, y, base + 0.30), (0.88, 0.58, 0.08), mats["dark"], 0.025))
+        screen = cube("AI prop laptop screen", (x, y + 0.22, base + 0.68), (0.88, 0.08, 0.72), mats["dark"], 0.035)
+        screen.rotation_euler.x = -0.16
+        add(screen)
+        add(cube("AI prop laptop display", (x, y + 0.16, base + 0.68), (0.72, 0.025, 0.55), mats["teal"], 0.02))
+    elif asset_id == "parcel":
+        add(cube("AI prop parcel", (x, y, base + 0.40), (0.78, 0.68, 0.72), mats["paper"], 0.06))
+        add(cube("AI prop parcel ribbon", (x, y - 0.35, base + 0.40), (0.12, 0.025, 0.74), mats["accent"], 0.01))
+    elif asset_id == "trophy":
+        for radius, depth, z in ((0.28, 0.12, 0.12), (0.16, 0.62, 0.48)):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=radius, depth=depth, location=(x, y, base + z))
+            add(bpy.context.object).data.materials.append(mats["accent"])
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.30, location=(x, y, base + 0.88))
+        add(bpy.context.object).data.materials.append(mats["accent"])
+    elif asset_id == "microphone":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.06, depth=0.58, location=(x, y, base + 0.35))
+        add(bpy.context.object).data.materials.append(mats["dark"])
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.13, location=(x, y, base + 0.70))
+        add(bpy.context.object).data.materials.append(mats["dark"])
+    elif asset_id == "bouquet":
+        for flower_index in range(5):
+            dx = (flower_index - 2) * 0.12
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.025, depth=0.58, location=(x + dx, y, base + 0.32))
+            add(bpy.context.object).data.materials.append(mats["green"])
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.13, location=(x + dx, y, base + 0.65))
+            add(bpy.context.object).data.materials.append(mats["pink"])
+    elif asset_id == "cake":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.43, depth=0.42, location=(x, y, base + 0.24))
+        add(bpy.context.object).data.materials.append(mats["paper"])
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.46, depth=0.10, location=(x, y, base + 0.49))
+        add(bpy.context.object).data.materials.append(mats["pink"])
+    elif asset_id == "water_bottle":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.14, depth=0.62, location=(x, y, base + 0.38))
+        add(bpy.context.object).data.materials.append(mats["teal"])
+    elif asset_id == "ball":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.34, location=(x, y, base + 0.34))
+        add(bpy.context.object).data.materials.append(mats["accent"])
+    elif asset_id == "key":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.08, depth=0.52, location=(x, y, base + 0.30))
+        add(bpy.context.object).data.materials.append(mats["accent"])
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.15, minor_radius=0.035, location=(x, y, base + 0.58))
+        add(bpy.context.object).data.materials.append(mats["accent"])
+    return made
+
+
+def _add_director_background(asset_id, index, total):
+    mats = {
+        "teal": material("AI background teal", (0.04, 0.43, 0.46)),
+        "cream": material("AI background cream", (0.96, 0.87, 0.67)),
+        "green": material("AI background green", (0.12, 0.43, 0.20)),
+        "accent": material("AI background accent", (0.98, 0.65, 0.12)),
+    }
+    x = (index - (total - 1) / 2) * 2.1
+    y = 4.35
+    made = []
+
+    def add(obj):
+        made.append(obj)
+        return obj
+
+    if asset_id == "wall_poster":
+        add(cube("AI background poster", (x, y, 3.0), (1.25, 0.10, 1.55), mats["accent"], 0.04))
+        add(cube("AI background poster paper", (x, y - 0.07, 3.0), (1.05, 0.025, 1.32), mats["cream"], 0.02))
+    elif asset_id == "window":
+        add(cube("AI background window frame", (x, y, 3.0), (1.55, 0.12, 1.65), mats["cream"], 0.04))
+        add(cube("AI background window glass", (x, y - 0.08, 3.0), (1.32, 0.035, 1.42), mats["teal"], 0.025))
+        add(cube("AI background window mullion", (x, y - 0.11, 3.0), (0.06, 0.04, 1.4), mats["cream"], 0.01))
+    elif asset_id in {"potted_plant", "bookshelf", "lockers", "notice_board"}:
+        width = 1.8 if asset_id == "bookshelf" else 1.4
+        add(cube("AI background " + asset_id, (x, y, 1.8), (width, 0.28, 3.1), mats["teal"], 0.05))
+        if asset_id == "potted_plant":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.62, location=(x, y - 0.12, 3.7))
+            add(bpy.context.object).data.materials.append(mats["green"])
+        elif asset_id == "notice_board":
+            add(cube("AI background notice paper", (x, y - 0.17, 1.9), (1.08, 0.035, 2.4), mats["cream"], 0.02))
+        elif asset_id == "bookshelf":
+            for z in (1.0, 1.8, 2.6):
+                add(cube("AI bookshelf shelf", (x, y - 0.18, z), (1.65, 0.12, 0.10), mats["cream"], 0.02))
+        elif asset_id == "lockers":
+            for z in (1.2, 2.3):
+                add(cube("AI locker seam", (x, y - 0.18, z), (1.35, 0.04, 0.035), mats["cream"], 0.01))
+    elif asset_id == "bunting":
+        for flag in range(5):
+            flag_x = x + (flag - 2) * 0.55
+            add(cube("AI bunting flag", (flag_x, y, 4.25 - abs(flag - 2) * 0.12), (0.34, 0.06, 0.44), mats["accent"], 0.02))
+    elif asset_id == "street_lamp":
+        add(cube("AI background lamp post", (x, y, 2.1), (0.12, 0.12, 4.1), mats["cream"], 0.02))
+        add(cube("AI background lamp head", (x, y - 0.05, 4.15), (0.58, 0.34, 0.20), mats["accent"], 0.05))
+    return made
+
+
+def _set_scene_visibility(objects, start, end, scene):
+    for obj in objects:
+        obj.hide_render = True
+        if start > scene.frame_start:
+            obj.keyframe_insert(data_path="hide_render", frame=start - 1)
+        obj.hide_render = False
+        obj.keyframe_insert(data_path="hide_render", frame=start)
+        obj.keyframe_insert(data_path="hide_render", frame=end)
+        if end < scene.frame_end:
+            obj.hide_render = True
+            obj.keyframe_insert(data_path="hide_render", frame=end + 1)
+
+
+def _infer_character_action(text, fallback):
+    value = str(text or "").lower()
+    rules = (
+        ("walk", ("walk", "run", "rush", "step", "approach", "leave")),
+        ("point", ("point", "show", "raise", "hold up", "offer")),
+        ("celebrate", ("celebrate", "cheer", "clap", "dance", "smile")),
+        ("comfort", ("comfort", "reassure", "hug", "console", "accepts")),
+        ("react", ("react", "gasp", "stare", "look", "notice", "turns", "looks")),
+        ("talk", ("talk", "speak", "say", "explain", "whisper")),
+    )
+    for action, words in rules:
+        if any(word in value for word in words):
+            return action
+    return fallback
+
+
+def _mark_director_details_consumed(shot, key, count):
+    details = shot.get("ai_director_details") or {}
+    details["applied_by_blender"] = True
+    details[key] = count
+    shot["ai_director_details"] = details
+
+
+
 def make_character(name, palette, index):
     skin, shirt, trousers, hair = palette
     root = bpy.data.objects.new(name + "_root", None)
@@ -434,6 +611,19 @@ def main():
     scene.view_settings.gamma = 1.0
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
+        director_details = shot.get("ai_director_details") or {}
+        raw_props = [item for item in director_details.get("props", [])[:5] if _catalogue_asset_id(item, "props")]
+        raw_backgrounds = [item for item in director_details.get("background_details", [])[:5] if _catalogue_asset_id(item, "backgrounds")]
+        director_prop_objects = []
+        director_background_objects = []
+        for prop_index, asset_id in enumerate(raw_props):
+            director_prop_objects.extend(_add_director_prop(asset_id, prop_index, len(raw_props)))
+        for background_index, asset_id in enumerate(raw_backgrounds):
+            director_background_objects.extend(_add_director_background(asset_id, background_index, len(raw_backgrounds)))
+        _set_scene_visibility(director_prop_objects, start, end, scene)
+        _set_scene_visibility(director_background_objects, start, end, scene)
+        _mark_director_details_consumed(shot, "blender_prop_objects_created", len(director_prop_objects))
+        _mark_director_details_consumed(shot, "blender_background_objects_created", len(director_background_objects))
         active_location = str(shot.get("location", "Maple Street")).lower()
         for location_name, set_objects in world_data["location_sets"].items():
             visible = location_name == active_location
@@ -456,7 +646,8 @@ def main():
                 root.location.x += 0.22
                 root.keyframe_insert(data_path="location", frame=end)
                 emotion = str(shot.get("emotional_direction", "neutral")).lower()
-                action_text = str(shot.get("visual_action", "")).lower()
+                character_action_text = (director_details.get("character_actions") or {}).get(name, "")
+                action_text = str(character_action_text or shot.get("visual_action", "")).lower()
                 left = character["parts"]["left_arm"]
                 right = character["parts"]["right_arm"]
                 mouth = character["parts"].get("mouth")
@@ -502,7 +693,7 @@ def main():
                 left_leg = character["parts"]["left_leg"]
                 right_leg = character["parts"]["right_leg"]
                 span = max(4, end - start)
-                action_type = str(shot.get("action_type", "idle")).lower()
+                action_type = _infer_character_action(character_action_text, str(shot.get("action_type", "idle")).lower())
                 moving = action_type == "walk"
                 stride = 0.34 if "run" in action_text or "rush" in action_text else 0.22
                 gait = (
@@ -566,6 +757,19 @@ def main():
         point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
+        lighting_mood = str(director_details.get("lighting_mood", shot.get("lighting", "daylight"))).lower()
+        if lighting_mood in {"warm", "evening"}:
+            key.data.color = (1.0, 0.78, 0.58)
+            key.data.energy = 1650 if lighting_mood == "warm" else 1250
+        elif lighting_mood == "cool":
+            key.data.color = (0.62, 0.78, 1.0)
+            key.data.energy = 1750
+        elif lighting_mood == "dramatic":
+            key.data.color = (1.0, 0.88, 0.72)
+            key.data.energy = 2050
+        else:
+            key.data.color = (1.0, 1.0, 1.0)
+            key.data.energy = 1800
         camera_move = str(shot.get("camera_move", "slow_pan"))
         if camera_move == "push_in":
             camera.location.y += 1.0
@@ -619,6 +823,16 @@ def main():
             "quality_profile": "smoke_test" if scene.render.fps <= 2 else "production",
             "visual_style": "vibrant_cinematic_block_world",
             "audio_included": False,
+            "ai_director_details_consumed": any(bool((shot.get("ai_director_details") or {}).get("applied_by_blender")) for shot in plan["scenes"]),
+            "director_prop_count": sum(int((shot.get("ai_director_details") or {}).get("blender_prop_objects_created", 0)) for shot in plan["scenes"]),
+            "director_background_count": sum(int((shot.get("ai_director_details") or {}).get("blender_background_objects_created", 0)) for shot in plan["scenes"]),
+            "character_action_count": sum(len((shot.get("ai_director_details") or {}).get("character_actions", {})) for shot in plan["scenes"]),
+            "director_scene_notes": [
+                {"scene_number": shot.get("scene_number"),
+                 "composition": (shot.get("ai_director_details") or {}).get("composition", ""),
+                 "director_notes": (shot.get("ai_director_details") or {}).get("director_notes", "")}
+                for shot in plan["scenes"]
+            ],
         }, handle, indent=2)
 
 
