@@ -10,6 +10,8 @@ import textwrap
 import bpy
 from mathutils import Vector
 
+from production.asset_library import match_asset, resolve_asset_path, scan_asset_library
+
 
 def args_after_separator():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -532,6 +534,58 @@ def add_caption(camera, shot, scene):
             caption_part.keyframe_insert(data_path="hide_render", frame=end + 1)
 
 
+
+def _import_library_asset(record, requirement, index):
+    """Import one curated external model into the current Blender scene."""
+    path = resolve_asset_path(record)
+    if path is None:
+        return []
+    before = set(bpy.data.objects)
+    suffix = path.suffix.lower()
+    try:
+        if suffix in {".glb", ".gltf"}:
+            bpy.ops.import_scene.gltf(filepath=str(path))
+        elif suffix == ".fbx":
+            bpy.ops.import_scene.fbx(filepath=str(path), automatic_bone_orientation=True)
+        elif suffix == ".obj":
+            if hasattr(bpy.ops.wm, "obj_import"):
+                bpy.ops.wm.obj_import(filepath=str(path))
+            else:
+                bpy.ops.import_scene.obj(filepath=str(path))
+        elif suffix == ".blend":
+            with bpy.data.libraries.load(str(path), link=False) as (data_from, data_to):
+                data_to.objects = list(data_from.objects)
+            for obj in data_to.objects:
+                if obj is not None:
+                    bpy.context.collection.objects.link(obj)
+        else:
+            return []
+    except Exception as exc:
+        print(f"Asset import skipped ({path.name}): {exc}")
+        return []
+
+    imported = [obj for obj in bpy.data.objects if obj not in before]
+    imported = [obj for obj in imported if obj.type in {"MESH", "EMPTY", "ARMATURE", "CURVE"}]
+    mesh_objects = [obj for obj in imported if obj.type == "MESH"]
+    if mesh_objects:
+        corners = [obj.matrix_world @ Vector(corner) for obj in mesh_objects for corner in obj.bound_box]
+        minimum = Vector((min(v.x for v in corners), min(v.y for v in corners), min(v.z for v in corners)))
+        maximum = Vector((max(v.x for v in corners), max(v.y for v in corners), max(v.z for v in corners)))
+        centre = (minimum + maximum) * 0.5
+        largest = max(maximum.x - minimum.x, maximum.y - minimum.y, maximum.z - minimum.z, 0.001)
+        scale = min(2.4, max(0.25, 1.8 / largest))
+        for obj in imported:
+            obj.location = (obj.location - centre) * scale
+            obj.scale = obj.scale * scale
+    target_x = (index % 3 - 1) * 2.0
+    for obj in imported:
+        obj.location.x += target_x
+        obj.location.y -= 1.1
+        obj["in_this_town_asset_id"] = str(record.get("id", "external_asset"))
+        obj["in_this_town_asset_path"] = str(record.get("path", ""))
+    return imported
+
+
 def main():
     args = args_after_separator()
     plan_path, output_dir = args[0], args[1]
@@ -614,6 +668,7 @@ def main():
     scene.render.image_settings.color_mode = "RGBA"
     scene.view_settings.exposure = 0.35
     scene.view_settings.gamma = 1.0
+    library_records = scan_asset_library()
     for shot in plan["scenes"]:
         start, end = int(shot["start_frame"]), int(shot["end_frame"])
         director_details = shot.get("ai_director_details") or {}
@@ -625,10 +680,30 @@ def main():
             director_prop_objects.extend(_add_director_prop(asset_id, prop_index, len(raw_props)))
         for background_index, asset_id in enumerate(raw_backgrounds):
             director_background_objects.extend(_add_director_background(asset_id, background_index, len(raw_backgrounds)))
+        external_asset_objects = []
+        external_asset_matches = []
+        seen_asset_paths = set()
+        for requirement in director_details.get("asset_requirements", [])[:8]:
+            if not isinstance(requirement, dict) or requirement.get("category") not in {"prop", "environment"}:
+                continue
+            record = match_asset(requirement, library_records)
+            if not record or record.get("path") in seen_asset_paths:
+                continue
+            seen_asset_paths.add(record.get("path"))
+            imported = _import_library_asset(record, requirement, len(external_asset_matches))
+            if imported:
+                external_asset_objects.extend(imported)
+                external_asset_matches.append({
+                    "id": record.get("id"), "path": record.get("path"),
+                    "format": record.get("format"), "description": requirement.get("description", ""),
+                })
         _set_scene_visibility(director_prop_objects, start, end, scene)
         _set_scene_visibility(director_background_objects, start, end, scene)
+        _set_scene_visibility(external_asset_objects, start, end, scene)
         _mark_director_details_consumed(shot, "blender_prop_objects_created", len(director_prop_objects))
         _mark_director_details_consumed(shot, "blender_background_objects_created", len(director_background_objects))
+        _mark_director_details_consumed(shot, "external_asset_objects_imported", len(external_asset_objects))
+        director_details["external_asset_matches"] = external_asset_matches
         active_location = str(shot.get("location", "Maple Street")).lower()
         for location_name, set_objects in world_data["location_sets"].items():
             visible = location_name == active_location
@@ -867,6 +942,8 @@ def main():
             "director_background_count": sum(int((shot.get("ai_director_details") or {}).get("blender_background_objects_created", 0)) for shot in plan["scenes"]),
             "character_action_count": sum(len((shot.get("ai_director_details") or {}).get("character_actions", {})) for shot in plan["scenes"]),
             "asset_requirement_count": sum(len((shot.get("ai_director_details") or {}).get("asset_requirements", [])) for shot in plan["scenes"]),
+            "external_asset_object_count": sum(int((shot.get("ai_director_details") or {}).get("external_asset_objects_imported", 0)) for shot in plan["scenes"]),
+            "external_asset_matches": [match for shot in plan["scenes"] for match in (shot.get("ai_director_details") or {}).get("external_asset_matches", [])],
             "staged_character_count": sum(len(((shot.get("ai_director_details") or {}).get("staging") or {}).get("character_positions", {})) for shot in plan["scenes"]),
             "director_scene_notes": [
                 {"scene_number": shot.get("scene_number"),
