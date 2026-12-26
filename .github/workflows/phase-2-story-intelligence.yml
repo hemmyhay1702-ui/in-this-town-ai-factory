@@ -25,6 +25,8 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Generate and save a sample story
+        env:
+          GROQ_API: ${{ secrets.GROQ_API }}
         run: python -m agents.phase2_cli --db data/phase2-demo.sqlite3 --topic "a school fair misunderstanding"
       - name: Upload story database
         uses: actions/upload-artifact@v4
