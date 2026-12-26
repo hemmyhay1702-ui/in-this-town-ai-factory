@@ -13,6 +13,37 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_CATALOG_PATH = ROOT / "assets" / "asset_catalog.json"
 
 
+def _ensure_character_actions(directive: dict[str, Any], planned: dict[str, Any]) -> dict[str, str]:
+    """Fill missing per-character animation cues using the validated scene beat."""
+    present_names = [item["character"] for item in planned.get("characters", [])]
+    raw = directive.get("character_actions", {})
+    if not isinstance(raw, dict):
+        raw = {}
+    actions = {
+        str(name): str(description).strip()[:240]
+        for name, description in raw.items()
+        if name in present_names and isinstance(description, str) and description.strip()
+    }
+    allowed = {"idle", "walk", "point", "talk", "react", "celebrate", "comfort"}
+    action_type = str(directive.get("action_type") or planned.get("action_type") or "react").lower()
+    if action_type not in allowed:
+        action_type = "react"
+    visual = str(directive.get("visual_action") or planned.get("visual_action") or planned.get("narration") or "").strip()
+    cues = {
+        "idle": "reacts subtly, turning their head toward the main event",
+        "walk": "walks purposefully toward the story's focus",
+        "point": "points clearly toward the important object or reveal",
+        "talk": "talks with an expressive hand gesture toward the other characters",
+        "react": "reacts visibly, turning toward the event with an expressive gesture",
+        "celebrate": "celebrates with an upbeat gesture and a happy expression",
+        "comfort": "comforts another character with a gentle reassuring gesture",
+    }
+    for name in present_names:
+        if name not in actions:
+            actions[name] = f"{name} {cues[action_type]}. Beat: {visual[:90]}"[:240]
+    return actions
+
+
 def load_asset_catalog() -> dict[str, Any]:
     with ASSET_CATALOG_PATH.open(encoding="utf-8") as handle:
         return json.load(handle)
