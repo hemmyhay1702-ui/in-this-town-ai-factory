@@ -83,6 +83,13 @@ jobs:
           assert manifest["captions_included"] is True
           assert abs(manifest["duration_seconds"] - expected_duration) <= 1
           assert manifest["frames"] == expected_frames
+          with open("data/phase3-story.json", encoding="utf-8") as f:
+              story = json.load(f)["story"]["script"]
+          expected_character_actions = sum(len(scene.get("characters_present", [])) for scene in story["scenes"])
+          assert manifest["character_action_count"] >= expected_character_actions, (
+              f"Only {manifest['character_action_count']} character action cues were applied; "
+              f"expected at least {expected_character_actions}"
+          )
           print(json.dumps(manifest, indent=2))
           PY
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 artifacts/phase3/phase3_story.mp4
