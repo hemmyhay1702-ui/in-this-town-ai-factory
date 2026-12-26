@@ -222,8 +222,12 @@ def _infer_character_action(text, fallback):
 
 def _mark_director_details_consumed(shot, key, count):
     details = shot.get("ai_director_details") or {}
-    details["applied_by_blender"] = True
     details[key] = count
+    details["applied_by_blender"] = bool(
+        details.get("props") or details.get("background_details")
+        or details.get("character_actions") or details.get("lighting_mood")
+        or details.get("composition") or details.get("director_notes")
+    )
     shot["ai_director_details"] = details
 
 
@@ -757,6 +761,7 @@ def main():
         point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=start)
         camera.keyframe_insert(data_path="rotation_euler", frame=start)
+        camera.data.keyframe_insert(data_path="lens", frame=start)
         lighting_mood = str(director_details.get("lighting_mood", shot.get("lighting", "daylight"))).lower()
         if lighting_mood in {"warm", "evening"}:
             key.data.color = (1.0, 0.78, 0.58)
@@ -770,6 +775,10 @@ def main():
         else:
             key.data.color = (1.0, 1.0, 1.0)
             key.data.energy = 1800
+        key.data.keyframe_insert(data_path="color", frame=start)
+        key.data.keyframe_insert(data_path="energy", frame=start)
+        key.data.keyframe_insert(data_path="color", frame=end)
+        key.data.keyframe_insert(data_path="energy", frame=end)
         camera_move = str(shot.get("camera_move", "slow_pan"))
         if camera_move == "push_in":
             camera.location.y += 1.0
@@ -782,6 +791,7 @@ def main():
         point_at(camera, target)
         camera.keyframe_insert(data_path="location", frame=end)
         camera.keyframe_insert(data_path="rotation_euler", frame=end)
+        camera.data.keyframe_insert(data_path="lens", frame=end)
         # Smooth motion between authored poses rather than abrupt linear slides.
         for animated in (camera, *[characters[name]["root"] for name in present if name in characters]):
             if animated.animation_data and animated.animation_data.action:
