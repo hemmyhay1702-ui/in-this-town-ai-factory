@@ -56,3 +56,14 @@ def test_asset_manifest_cannot_escape_library_root(tmp_path):
     outside = tmp_path.parent / "outside.glb"
     outside.write_bytes(b"not inside library")
     assert resolve_asset_path({"path": "../outside.glb"}, tmp_path) is None
+
+
+
+def test_match_asset_prefers_runtime_friendly_model_formats():
+    records = [
+        {"id": "sofa", "path": "interiors/sofa.obj", "format": "obj", "tags": ["sofa"], "category": "prop"},
+        {"id": "sofa", "path": "interiors/sofa.fbx", "format": "fbx", "tags": ["sofa"], "category": "prop"},
+        {"id": "sofa", "path": "interiors/sofa.glb", "format": "glb", "tags": ["sofa"], "category": "prop"},
+    ]
+    match = match_asset({"description": "living room sofa", "category": "prop"}, records)
+    assert match["path"] == "interiors/sofa.glb"
