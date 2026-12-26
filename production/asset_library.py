@@ -100,7 +100,7 @@ def match_asset(requirement: dict[str, Any], records: list[dict[str, Any]]) -> d
         ranked.append((score, str(record.get("path", "")), record))
     if not ranked:
         return None
-    ranked.sort(key=lambda item: (-item[0], item[1]))
+    format_rank = {".glb": 0, ".gltf": 1, ".fbx": 2, ".blend": 3, ".obj": 4, ".usd": 5, ".usdz": 6}\n    ranked.sort(key=lambda item: (-item[0], format_rank.get(Path(str(item[2].get("path", ""))).suffix.lower(), 99), item[1]))
     return ranked[0][2]
 
 
