@@ -25,15 +25,29 @@ def _ensure_character_actions(directive: dict[str, Any], planned: dict[str, Any]
         if name in present_names and isinstance(description, str) and description.strip()
     }
     visual = str(directive.get("visual_action") or planned.get("visual_action") or planned.get("narration") or "").strip()
-    fallback_roles = (
-        "leads the visible action, with their attention fixed on the story's focal object",
-        "watches the lead character and gives a readable reaction that supports the beat",
-        "responds to the event with a distinct gesture while keeping the focal action unobstructed",
-    )
-    for index, name in enumerate(present_names):
+    action_type = str(planned.get("action_type", "react")).lower()
+    visual_lower = visual.lower()
+    if action_type == "walk":
+        fallback_action = "walks purposefully in the same screen direction, matching the scene's movement"
+    elif action_type == "point":
+        fallback_action = "points clearly toward the focal object so the audience notices it"
+    elif action_type == "celebrate":
+        fallback_action = "celebrates with an expressive, readable gesture"
+    elif action_type == "comfort":
+        fallback_action = "offers a supportive, reassuring gesture toward the other character"
+    elif action_type == "talk":
+        fallback_action = "speaks briefly with a visible hand gesture, without taking over the narration"
+    elif action_type == "idle":
+        fallback_action = "holds a natural idle pose and follows the focal action with their gaze"
+    else:
+        fallback_action = "reacts visibly to the event with a clear facial and body-language response"
+    # Keep the fallback tied to the beat when the beat itself gives a more
+    # specific movement cue, while always retaining the validated action.
+    if action_type == "walk" and any(word in visual_lower for word in ("run", "rush", "hurry", "sprint")):
+        fallback_action = "runs or hurries in the same screen direction, matching the scene's movement"
+    for name in present_names:
         if name not in actions:
-            role = fallback_roles[min(index, len(fallback_roles) - 1)]
-            actions[name] = f"{name} {role}. Beat: {visual[:110]}"[:360]
+            actions[name] = f"{name} {fallback_action}. Beat: {visual[:110]}"[:360]
     return actions
 
 
