@@ -77,3 +77,47 @@ def test_research_rejects_negative_metrics(tmp_path):
         assert "cannot be negative" in str(exc)
     else:
         raise AssertionError("negative metrics should be rejected")
+
+
+
+def test_ai_story_cast_reconciles_undeclared_people_and_crowds():
+    from agents.story_normalizer import normalise_story_cast
+
+    script = {
+        "title": "The School Fair Surprise",
+        "summary": "A student discovers a surprise.",
+        "hook": "The school fair began normally.",
+        "ending": "The friends worked together.",
+        "characters": [{"name": "Maya", "role": "student"}],
+        "scenes": [
+            {"scene_number": 1, "location": "School Fair",
+             "characters_present": ["Maya", "Benny", "Random Townspeople"],
+             "narration": "Maya met Benny as the crowd gathered.",
+             "visual_action": "Maya and Benny stand beside a decorated booth.",
+             "dialogue": [{"character": "Benny", "line": "The fair is ready."}]}
+        ]
+    }
+    normalised = normalise_story_cast(script)
+    names = {item["name"] for item in normalised["characters"]}
+    scene = normalised["scenes"][0]
+    assert {"Maya", "Benny", "Town Crowd"} <= names
+    assert scene["characters_present"] == ["Maya", "Benny", "Town Crowd"]
+    assert scene["dialogue"][0]["character"] == "Benny"
+    assert check_continuity(normalised) == []
+
+
+def test_ai_story_cast_adds_dialogue_speaker_and_required_metadata():
+    from agents.story_normalizer import normalise_story_cast
+
+    script = {"characters": [{"name": "Maya"}], "scenes": [
+        {"scene_number": 1, "location": "Park", "characters_present": ["Maya"],
+         "narration": "Maya found a note.", "visual_action": "Maya picks up a note.",
+         "dialogue": [{"character": "Leo", "line": "Is this yours?"}]}
+    ]}
+    normalised = normalise_story_cast(script)
+    assert normalised["title"]
+    assert normalised["summary"]
+    assert normalised["hook"]
+    assert normalised["ending"]
+    assert "Leo" in {item["name"] for item in normalised["characters"]}
+    assert check_continuity(normalised) == []
