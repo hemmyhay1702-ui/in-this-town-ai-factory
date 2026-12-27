@@ -37,12 +37,12 @@ def test_ai_director_details_are_validated_and_attached(monkeypatch):
     assert scene["ai_director_details"]["lighting_mood"] == "warm"
 
 
-def test_ai_director_rejects_missing_scene_directive(monkeypatch):
+def test_ai_director_fills_missing_scene_directive_with_safe_fallback(monkeypatch, capsys):
     monkeypatch.setattr("agents.director_agent.chat_json", lambda *args, **kwargs: {"scene_directives": []})
     plan = build_scene_plan(_story())
-    try:
-        _apply_ai_scene_direction(_story(), plan)
-    except ValueError as exc:
-        assert "wrong number" in str(exc).lower()
-    else:
-        raise AssertionError("missing scene directive should fail validation")
+    _apply_ai_scene_direction(_story(), plan)
+    scene = plan["scenes"][0]
+    assert scene["ai_director_details"]["props"] == []
+    assert scene["ai_director_details"]["background_details"] == []
+    assert set(scene["ai_director_details"]["character_actions"]) == {"Maya", "Leo"}
+    assert "omitted scene directives [1]" in capsys.readouterr().out
