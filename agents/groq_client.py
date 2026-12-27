@@ -87,6 +87,6 @@ def chat_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 7000) -
                 break
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
             last_error = GroqAPIError(f"Groq response/network error: {type(exc).__name__}: {exc}")
-        if attempt < 2:
+        if attempt < 3:
             time.sleep(retry_delay)
     raise last_error or GroqAPIError("Groq request failed.")
