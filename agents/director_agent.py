@@ -164,8 +164,32 @@ def _apply_ai_scene_direction(script: dict[str, Any], plan: dict[str, Any]) -> N
     )
     response = chat_json(system_prompt, user_prompt, max_tokens=900)
     directives = response.get("scene_directives")
-    if not isinstance(directives, list) or len(directives) != len(plan["scenes"]):
-        raise ValueError("AI Scene Director returned the wrong number of scene directives.")
+    if not isinstance(directives, list):
+        raise ValueError("AI Scene Director response is missing the scene_directives list.")
+
+    # A compact response can occasionally omit a late scene when the model
+    # reaches its output budget. Keep the production pipeline moving: align
+    # valid directives by scene_number and use safe, story-derived defaults
+    # for any missing scene rather than shifting later directions onto the
+    # wrong beats or aborting before Blender can render.
+    directives_by_number: dict[int, dict[str, Any]] = {}
+    for item in directives:
+        if not isinstance(item, dict):
+            continue
+        try:
+            number = int(item.get("scene_number"))
+        except (TypeError, ValueError):
+            continue
+        if number not in directives_by_number:
+            directives_by_number[number] = item
+    expected_numbers = [int(scene["scene_number"]) for scene in plan["scenes"]]
+    missing_numbers = [number for number in expected_numbers if number not in directives_by_number]
+    if missing_numbers:
+        print(
+            "AI Scene Director omitted scene directives "
+            f"{missing_numbers}; applying safe per-scene fallback directions."
+        )
+    directives = [directives_by_number.get(number, {}) for number in expected_numbers]
     allowed_actions = {"idle", "walk", "point", "talk", "react", "celebrate", "comfort"}
     allowed_moves = {"tracking", "push_in", "slow_pan"}
     allowed_shots = {
@@ -176,8 +200,8 @@ def _apply_ai_scene_direction(script: dict[str, Any], plan: dict[str, Any]) -> N
     for planned, directive in zip(plan["scenes"], directives):
         if not isinstance(directive, dict):
             raise ValueError("AI Scene Director returned a malformed scene directive.")
-        if directive.get("scene_number") != planned["scene_number"]:
-            raise ValueError("AI Scene Director returned out-of-order scene directives.")
+        if directive.get("scene_number") not in (None, planned["scene_number"], str(planned["scene_number"])):
+            raise ValueError("AI Scene Director returned a mismatched scene number.")
         if directive.get("action_type") in allowed_actions:
             planned["action_type"] = directive["action_type"]
         if directive.get("camera_move") in allowed_moves:
