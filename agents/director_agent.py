@@ -157,9 +157,12 @@ def _apply_ai_scene_direction(script: dict[str, Any], plan: dict[str, Any]) -> N
         "director_notes}]}. staging must be an object with character_positions (mapping each "
         "present character to a short screen-position string), foreground, midground, background. "
         "composition should explain the visual hierarchy in one or two sentences. "
+        "OUTPUT BUDGET: Keep every field concise. Use short phrases, not paragraphs; " +
+        "character_actions must be one short action per present character; asset_requirements " +
+        "should contain only essential visible assets. Return compact JSON for every scene.\\n" +
         f"Scenes: {json.dumps(scene_briefs, ensure_ascii=False)}"
     )
-    response = chat_json(system_prompt, user_prompt, max_tokens=8500)
+    response = chat_json(system_prompt, user_prompt, max_tokens=900)
     directives = response.get("scene_directives")
     if not isinstance(directives, list) or len(directives) != len(plan["scenes"]):
         raise ValueError("AI Scene Director returned the wrong number of scene directives.")
