@@ -48,8 +48,10 @@ def chat_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 7000) -
         method="POST",
     )
     last_error: Exception | None = None
-    for attempt in range(3):
-        retry_delay = 2 ** attempt
+    # Groq rate limits are shared by concurrent Phase 2/3 workflows. Allow
+    # enough time for the rolling one-minute output-token window to clear.
+    for attempt in range(4):
+        retry_delay = min(2 ** attempt, 8)
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
                 response_data = json.loads(response.read().decode("utf-8"))
@@ -63,6 +65,12 @@ def chat_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 7000) -
             # Respect provider throttling windows instead of retrying immediately.
             if exc.code == 429:
                 retry_after = exc.headers.get("Retry-After")
+                lower_body = body.lower()
+                # Output-tokens-per-minute throttles are rolling-window limits.
+                # The provider retry hint can be shorter than the time needed
+                # for enough token capacity to become available again.
+                if "output tokens per minute" in lower_body or "otpm" in lower_body:
+                    retry_delay = max(retry_delay, 65.0)
                 match = re.search(r"try again in ([0-9.]+)s", body, re.IGNORECASE)
                 if retry_after:
                     try:
