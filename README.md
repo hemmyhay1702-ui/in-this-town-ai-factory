@@ -82,6 +82,14 @@ Only enter real, checked references and metrics. The research agent stores obser
 
 The Phase 1 workflow tests the foundation and uploads its SQLite database as an artifact. The Phase 2 workflow runs all tests, generates a sample story on GitHub-hosted infrastructure, and uploads the demo database. Artifacts are retained for 30 days.
 
+## Visual direction and benchmark
+
+The AI Scene Director now returns catalogue-backed prop and background IDs, per-character actions, lighting mood, composition guidance and continuity notes. Blender resolves those IDs into visible scene objects, applies per-character action cues and lighting changes, and records consumption counts in the render manifest. See `assets/asset_catalog.json` for the current procedural asset catalogue.
+
+The repeatable benchmark is documented in [benchmarks/VISUAL_BENCHMARK.md](benchmarks/VISUAL_BENCHMARK.md). It renders three controlled scenes covering classroom, town-square and living-room staging. The benchmark verifies that Blender consumed director details; a human visual review still decides whether the final look is good enough.
+
+**Asset status:** catalogue entries currently create procedural prototype props and set dressing. External production-grade character/environment assets have not yet been downloaded or integrated.
+
 ## Phase 3 — Visual production
 
 Phase 3 now converts all five story scenes into a continuous timed sequence. Test mode reduces resolution and frame rate to keep CI manageable, but it no longer truncates scenes to one second. The current sample story is 68 seconds, so the smoke render validates a 68-second MP4 at 2 FPS and 240×426.

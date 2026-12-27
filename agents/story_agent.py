@@ -10,6 +10,7 @@ from typing import Any
 from database.database import connect
 from agents.research_agent import initialize_research_storage
 from agents.story_checks import check_continuity, originality_score
+from agents.story_normalizer import normalise_story_cast
 from agents.groq_client import chat_json
 
 
@@ -244,6 +245,7 @@ def _generate_ai_script(topic: str, trend_context: list[str]) -> dict[str, Any]:
         "Dialogue is selective and supports key moments."
     )
     result["generation_method"] = "groq_llm"
+    result = normalise_story_cast(result)
     result["trend_context"] = trend_context
     for index, scene in enumerate(result.get("scenes", []), start=1):
         scene["scene_number"] = index

@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Phase 2 and Phase 3 share one Groq API key and rate-limit bucket.
+# Queue these workflows instead of letting their LLM calls compete.
+concurrency:
+  group: groq-ai-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   story-intelligence:
     runs-on: ubuntu-latest

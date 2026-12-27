@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -47,7 +48,10 @@ def chat_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 7000) -
         method="POST",
     )
     last_error: Exception | None = None
-    for attempt in range(3):
+    # Groq rate limits are shared by concurrent Phase 2/3 workflows. Allow
+    # enough time for the rolling one-minute output-token window to clear.
+    for attempt in range(4):
+        retry_delay = min(2 ** attempt, 8)
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
                 response_data = json.loads(response.read().decode("utf-8"))
@@ -58,12 +62,31 @@ def chat_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 7000) -
             return result
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
+            # Respect provider throttling windows instead of retrying immediately.
+            if exc.code == 429:
+                retry_after = exc.headers.get("Retry-After")
+                lower_body = body.lower()
+                # Output-tokens-per-minute throttles are rolling-window limits.
+                # The provider retry hint can be shorter than the time needed
+                # for enough token capacity to become available again.
+                if "output tokens per minute" in lower_body or "otpm" in lower_body:
+                    retry_delay = max(retry_delay, 65.0)
+                match = re.search(r"try again in ([0-9.]+)s", body, re.IGNORECASE)
+                if retry_after:
+                    try:
+                        retry_delay = max(retry_delay, float(retry_after) + 1.0)
+                    except ValueError:
+                        pass
+                elif match:
+                    retry_delay = max(retry_delay, float(match.group(1)) + 1.0)
+                else:
+                    retry_delay = max(retry_delay, 30.0)
             # Do not include request headers or secrets in surfaced errors.
             last_error = GroqAPIError(f"Groq API returned HTTP {exc.code}: {body[:1200]}")
             if exc.code not in {408, 429, 500, 502, 503, 504}:
                 break
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
             last_error = GroqAPIError(f"Groq response/network error: {type(exc).__name__}: {exc}")
-        if attempt < 2:
-            time.sleep(2 ** attempt)
+        if attempt < 3:
+            time.sleep(retry_delay)
     raise last_error or GroqAPIError("Groq request failed.")
